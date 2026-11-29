@@ -88,4 +88,20 @@ const noSelfNames = noSelf['proxy-groups'].map(group => group.name);
 assert.ok(!noSelfNames.includes('🏠 自建节点'));
 assert.strictEqual(noSelf['proxy-groups'][0].proxies[0], '🇭🇰 香港');
 
+// Regression checks: India vs Indonesia, NTP direct, GitHub not forced direct, DNS loop cleanup.
+const regression = main({
+  dns: { 'proxy-server-nameserver': ['udp://127.0.0.1:7874'] },
+  proxies: [
+    { name: '🇮🇳 IN | 印度 01', type: 'ss' },
+    { name: '🇮🇳 IN | 印度 02', type: 'ss' },
+    { name: '🇮🇩 ID | 印度尼西亚 01', type: 'ss' },
+  ],
+});
+const regGroups = groupMap(regression);
+assert.deepStrictEqual(Array.from(regGroups.get('🇮🇳 印度-自动').proxies), ['🇮🇳 IN | 印度 01', '🇮🇳 IN | 印度 02']);
+assert.ok(regGroups.get('🌍 其他地区').proxies.includes('🇮🇩 ID | 印度尼西亚 01'));
+assert.strictEqual(regression.rules[0], 'DST-PORT,123,🎯Direct');
+assert.ok(!regression.rules.includes('DOMAIN-SUFFIX,github.com,🎯Direct'));
+assert.ok(!regression.dns['proxy-server-nameserver'].some(s => String(s).includes('127.0.0.1')));
+
 console.log('test_self_hosted_overwrite.js: PASS');

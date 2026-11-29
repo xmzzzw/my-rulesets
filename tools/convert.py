@@ -61,9 +61,10 @@ CN_NAME_MAP = {
     '香港': '🇭🇰 香港', '新加坡': '🇸🇬 新加坡', '日本': '🇯🇵 日本',
     '美国': '🇺🇸 美国', '英国': '🇬🇧 英国', '台湾': '🇨🇳 台湾',
     '德国': '🇩🇪 德国', '澳大利亚': '🇦🇺 澳大利亚', '韩国': '🇰🇷 韩国',
-    '加拿大': '🇨🇦 加拿大', '荷兰': '🇳🇱 荷兰', '印度': '🇮🇳 印度',
+    '加拿大': '🇨🇦 加拿大', '荷兰': '🇳🇱 荷兰',
+    '印度尼西亚': '🇮🇩 印尼', '印尼': '🇮🇩 印尼', '印度': '🇮🇳 印度',
     '法国': '🇫🇷 法国', '俄罗斯': '🇷🇺 俄罗斯', '土耳其': '🇹🇷 土耳其',
-    '菲律宾': '🇵🇭 菲律宾', '印尼': '🇮🇩 印尼', '越南': '🇻🇳 越南',
+    '菲律宾': '🇵🇭 菲律宾', '越南': '🇻🇳 越南',
     '西班牙': '🇪🇸 西班牙', '乌克兰': '🇺🇦 乌克兰', '挪威': '🇳🇴 挪威',
     '瑞士': '🇨🇭 瑞士', '瑞典': '🇸🇪 瑞典', '爱尔兰': '🇮🇪 爱尔兰',
     '马来西亚': '🇲🇾 马来西亚', '泰国': '🇹🇭 泰国', '阿联酋': '🇦🇪 阿联酋',
@@ -330,12 +331,10 @@ RULESET_MAP = [
 
 
 def build_rules():
-    base = 'https://raw.githubusercontent.com/xmzzzw/my-rulesets/main'
+    base = 'https://testingcf.jsdelivr.net/gh/xmzzzw/my-rulesets@main'
     rules = [
+        'DEST-PORT,123,🎯Direct',
         'DOMAIN-SUFFIX,jsdelivr.net,🎯Direct',
-        'DOMAIN-SUFFIX,githubusercontent.com,🎯Direct',
-        'DOMAIN-SUFFIX,github.com,🎯Direct',
-        'DOMAIN-SUFFIX,raw.githubusercontent.com,🎯Direct',
         'DOMAIN-SUFFIX,creamdata.xyz,🎯Direct',
     ]
     rules.extend(
@@ -391,6 +390,8 @@ def to_clash(nodes, groups, _rules):
             'fake-ip-range': '198.18.0.1/16',
             'fake-ip-filter': ['*.lan', '+.local', '+.msftconnecttest.com', '+.msftncsi.com'],
             'default-nameserver': ['223.5.5.5', '119.29.29.29'],
+            'proxy-server-nameserver': ['223.5.5.5', '119.29.29.29', 'https://dns.alidns.com/dns-query'],
+            'direct-nameserver': ['223.5.5.5', '119.29.29.29'],
             'nameserver': ['https://223.5.5.5/dns-query', 'https://doh.pub/dns-query'],
             'fallback': ['https://1.1.1.1/dns-query', 'https://dns.google/dns-query'],
             'fallback-filter': {'geoip': True, 'geoip-code': 'CN'},
@@ -448,11 +449,9 @@ def to_clash(nodes, groups, _rules):
             })
         config['proxy-groups'].append(group)
 
-    base = 'https://raw.githubusercontent.com/xmzzzw/my-rulesets/main/clash/'
-    for domain in (
-        'jsdelivr.net', 'githubusercontent.com', 'github.com',
-        'raw.githubusercontent.com', 'creamdata.xyz'
-    ):
+    base = 'https://testingcf.jsdelivr.net/gh/xmzzzw/my-rulesets@main/clash/'
+    config['rules'].append('DST-PORT,123,🎯Direct')
+    for domain in ('jsdelivr.net', 'creamdata.xyz'):
         config['rules'].append(f'DOMAIN-SUFFIX,{domain},🎯Direct')
 
     for idx, (file, policy) in enumerate(RULESET_MAP):

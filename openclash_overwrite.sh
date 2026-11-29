@@ -137,7 +137,7 @@ cat > /tmp/myrules_country_table << 'EOF_COUNTRY'
 🇫🇷 法国@(法国|🇫🇷|[^A-Za-z]FR[^A-Za-z]|France)
 🇷🇺 俄罗斯@(俄罗斯|🇷🇺|[^A-Za-z]RU[^A-Za-z]|Russia)
 🇳🇱 荷兰@(荷兰|🇳🇱|[^A-Za-z]NL[^A-Za-z]|Netherlands)
-🇮🇳 印度@(印度|🇮🇳|[^A-Za-z]IN[^A-Za-z]|India)
+🇮🇳 印度@(🇮🇳|[^A-Za-z]IN[^A-Za-z]|India|印度([^尼]|$))
 🇹🇷 土耳其@(土耳其|🇹🇷|[^A-Za-z]TR[^A-Za-z]|Turkey)
 🇦🇪 阿联酋@(阿联酋|迪拜|🇦🇪|[^A-Za-z]AE[^A-Za-z]|Dubai)
 🇮🇹 意大利@(意大利|🇮🇹|[^A-Za-z]IT[^A-Za-z]|Italy)
@@ -291,12 +291,12 @@ EOF_GROUPS
 ruby_edit "$CONFIG_FILE" "['proxy-groups']" "$GROUPS"
 
 # ============ 7. 重写 rules ============
+# DST-PORT,123 直连防 NTP 误命中 AI 组（Vultr ASN 20473）导致时钟漂移；
+# rule-providers 走 jsdelivr CDN，仅直连 jsdelivr.net 与机场域名，不再强制直连 github.com。
 RULES=$(cat << 'EOF_RULES' | oneliner
 [
+"DST-PORT,123,🎯Direct",
 "DOMAIN-SUFFIX,jsdelivr.net,🎯Direct",
-"DOMAIN-SUFFIX,githubusercontent.com,🎯Direct",
-"DOMAIN-SUFFIX,github.com,🎯Direct",
-"DOMAIN-SUFFIX,raw.githubusercontent.com,🎯Direct",
 "DOMAIN-SUFFIX,creamdata.xyz,🎯Direct",
 "RULE-SET,provider_0,🎯Direct",
 "RULE-SET,provider_1,Scholar",
@@ -336,6 +336,15 @@ RULES=$(cat << 'EOF_RULES' | oneliner
 EOF_RULES
 )
 ruby_edit "$CONFIG_FILE" "['rules']" "$RULES"
+
+# ============ 8. 重构 DNS（去自循环 + 国内外分流）============
+# 清除部分订阅自带的 proxy-server-nameserver: udp://127.0.0.1:7874 自循环与海外 DoH 绕路；
+# OpenClash yml_change.sh 仅追加不清除原项，故在此用单行 ruby_edit 整体覆盖。
+ruby_edit "$CONFIG_FILE" "['dns']['default-nameserver']" "['223.5.5.5','119.29.29.29']"
+ruby_edit "$CONFIG_FILE" "['dns']['proxy-server-nameserver']" "['223.5.5.5','119.29.29.29','https://dns.alidns.com/dns-query','https://doh.pub/dns-query']"
+ruby_edit "$CONFIG_FILE" "['dns']['direct-nameserver']" "['223.5.5.5','119.29.29.29']"
+ruby_edit "$CONFIG_FILE" "['dns']['nameserver']" "['https://dns.google/dns-query','https://cloudflare-dns.com/dns-query']"
+ruby_edit "$CONFIG_FILE" "['dns']['nameserver-policy']" "{'geosite:cn,private,apple-cn,google-cn'=>['223.5.5.5','119.29.29.29','https://dns.alidns.com/dns-query'],'+.pool.ntp.org'=>['223.5.5.5','119.29.29.29'],'time.apple.com'=>['223.5.5.5','119.29.29.29'],'time-ios.apple.com'=>['223.5.5.5','119.29.29.29'],'+.tailscale.com'=>['223.5.5.5','119.29.29.29'],'+.jsdelivr.net'=>['223.5.5.5','119.29.29.29'],'+.creamdata.xyz'=>['223.5.5.5','119.29.29.29'],'dns.alidns.com'=>['223.5.5.5'],'doh.pub'=>['119.29.29.29']}"
 
 rm -f "$NODE_NAMES_FILE" "$NORMAL_NODES_FILE" "$SELF_INDEX_FILE" "$SELF_NODES_FILE" \
       "$SELF_MACHINES_FILE" "$ACTIVE_COUNTRIES_FILE" "$OTHER_NODES_FILE" \

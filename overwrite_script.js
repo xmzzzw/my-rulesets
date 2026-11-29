@@ -39,7 +39,7 @@ function main(config, profileName) {
     '🇫🇷 法国': /法国|🇫🇷|(?:^|[^A-Za-z])FR(?:[^A-Za-z]|$)|France/i,
     '🇷🇺 俄罗斯': /俄罗斯|🇷🇺|(?:^|[^A-Za-z])RU(?:[^A-Za-z]|$)|Russia/i,
     '🇳🇱 荷兰': /荷兰|🇳🇱|(?:^|[^A-Za-z])NL(?:[^A-Za-z]|$)|Netherlands/i,
-    '🇮🇳 印度': /印度|🇮🇳|(?:^|[^A-Za-z])IN(?:[^A-Za-z]|$)|India/i,
+    '🇮🇳 印度': /🇮🇳|(?:^|[^A-Za-z])IN(?:[^A-Za-z]|$)|India|印度(?:[^尼]|$)/i,
     '🇹🇷 土耳其': /土耳其|🇹🇷|(?:^|[^A-Za-z])TR(?:[^A-Za-z]|$)|Turkey/i,
     '🇦🇪 阿联酋': /阿联酋|迪拜|🇦🇪|(?:^|[^A-Za-z])AE(?:[^A-Za-z]|$)|Dubai/i,
     '🇮🇹 意大利': /意大利|🇮🇹|(?:^|[^A-Za-z])IT(?:[^A-Za-z]|$)|Italy/i,
@@ -222,7 +222,7 @@ function main(config, profileName) {
   }
 
   const ruleProviders = {};
-  const ruleSetUrl = 'https://raw.githubusercontent.com/xmzzzw/my-rulesets/main/clash/';
+  const ruleSetUrl = 'https://testingcf.jsdelivr.net/gh/xmzzzw/my-rulesets@main/clash/';
   const ruleSets = [
     ['nexitallyy_Extra_CN_3.list', '🎯Direct'],
     ['blackmatrix7_GlobalScholar.list', 'Scholar'],
@@ -259,10 +259,8 @@ function main(config, profileName) {
   ];
 
   const rules = [
+    'DST-PORT,123,🎯Direct',
     'DOMAIN-SUFFIX,jsdelivr.net,🎯Direct',
-    'DOMAIN-SUFFIX,githubusercontent.com,🎯Direct',
-    'DOMAIN-SUFFIX,github.com,🎯Direct',
-    'DOMAIN-SUFFIX,raw.githubusercontent.com,🎯Direct',
     'DOMAIN-SUFFIX,creamdata.xyz,🎯Direct'
   ];
 
@@ -281,6 +279,18 @@ function main(config, profileName) {
 
   rules.push('GEOIP,CN,🎯Direct,no-resolve');
   rules.push('MATCH,✈️Final');
+
+  if (config.dns && Array.isArray(config.dns['proxy-server-nameserver'])) {
+    const hasLoop = config.dns['proxy-server-nameserver'].some(s => /127\.0\.0\.1|localhost/i.test(String(s)));
+    if (hasLoop) {
+      config.dns['proxy-server-nameserver'] = [
+        '223.5.5.5',
+        '119.29.29.29',
+        'https://dns.alidns.com/dns-query',
+        'https://doh.pub/dns-query'
+      ];
+    }
+  }
 
   config.proxies = nodes;
   config['proxy-groups'] = groups;

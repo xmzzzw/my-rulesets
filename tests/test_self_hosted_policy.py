@@ -98,6 +98,13 @@ class SelfHostedPolicyTest(unittest.TestCase):
         self.assertEqual(groups[0]["members"][0], "🇭🇰 香港")
         self.assertNotIn("🏠 自建节点", [g["name"] for g in groups])
 
+    def test_india_does_not_absorb_indonesia_and_rules_defaults(self):
+        self.assertEqual(mod.detect_country("印度尼西亚 01"), "🇮🇩 印尼")
+        self.assertEqual(mod.detect_country("印度 01"), "🇮🇳 印度")
+        rules = mod.build_rules()
+        self.assertEqual(rules[0], "DEST-PORT,123,🎯Direct")
+        self.assertNotIn("DOMAIN-SUFFIX,github.com,🎯Direct", rules)
+
 
 if __name__ == "__main__":
     unittest.main()

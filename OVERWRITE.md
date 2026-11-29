@@ -64,10 +64,12 @@ function main(config, profileName) { ... }
 
 1. `ruby_*` 参数必须单行。
 2. `proxy-groups` 用 `ruby_edit` 整体替换。
-3. provider URL 使用 jsDelivr，防止 raw GitHub EOF。
-4. 内部规则下载域名必须放 rules 前部直连。
-5. YAML 节点名用 Ruby parser 提取，避免 emoji `\U...` 转义失配。
-6. 更新脚本后必须触发完整覆写并验证实际运行配置。
+3. provider URL 使用 jsDelivr（`testingcf.jsdelivr.net`），防止 raw GitHub EOF。
+4. 规则前部置顶 `DST-PORT,123,🎯Direct`（防止 NTP 误命中 AI 规则集内的 Vultr ASN）及 `jsdelivr.net` / 机场域直连；**不要**把 `github.com` / `githubusercontent.com` / `raw.githubusercontent.com` 强制直连。
+5. 通过覆写脚本整体替换 `dns` 字段（`default-nameserver`、`proxy-server-nameserver`、`direct-nameserver`、`nameserver`、`nameserver-policy`），消除部分订阅自带的 `udp://127.0.0.1:7874` 自循环与海外 DoH 导致国内 CDN 绕路。
+6. 印度分组正则使用 `印度([^尼]|$)`，避免将「印度尼西亚」节点误吸入印度组（兼容 BusyBox `grep -E` 与 Go RE2）。
+7. YAML 节点名用 Ruby parser 提取，避免 emoji `\U...` 转义失配。
+8. 更新脚本后必须触发完整覆写并验证实际运行配置。
 
 ## 6. Surge
 
