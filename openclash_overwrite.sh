@@ -337,14 +337,17 @@ EOF_RULES
 )
 ruby_edit "$CONFIG_FILE" "['rules']" "$RULES"
 
-# ============ 8. 重构 DNS（去自循环 + 国内外分流）============
+# ============ 8. 重构 DNS（去自循环 + 国内外分流）与 Sniffer 覆盖 ============
 # 清除部分订阅自带的 proxy-server-nameserver: udp://127.0.0.1:7874 自循环与海外 DoH 绕路；
+# 国内直连与 apple-cn 优先 DNSPod（119.29.29.29 / doh.pub），避免阿里 DNS 将 Apple CDN 调度至超时金山云节点；
 # OpenClash yml_change.sh 仅追加不清除原项，故在此用单行 ruby_edit 整体覆盖。
-ruby_edit "$CONFIG_FILE" "['dns']['default-nameserver']" "['223.5.5.5','119.29.29.29']"
-ruby_edit "$CONFIG_FILE" "['dns']['proxy-server-nameserver']" "['223.5.5.5','119.29.29.29','https://dns.alidns.com/dns-query','https://doh.pub/dns-query']"
-ruby_edit "$CONFIG_FILE" "['dns']['direct-nameserver']" "['223.5.5.5','119.29.29.29']"
+ruby_edit "$CONFIG_FILE" "['dns']['default-nameserver']" "['119.29.29.29','223.5.5.5']"
+ruby_edit "$CONFIG_FILE" "['dns']['proxy-server-nameserver']" "['119.29.29.29','223.5.5.5','https://doh.pub/dns-query','https://dns.alidns.com/dns-query']"
+ruby_edit "$CONFIG_FILE" "['dns']['direct-nameserver']" "['119.29.29.29','https://doh.pub/dns-query']"
 ruby_edit "$CONFIG_FILE" "['dns']['nameserver']" "['https://dns.google/dns-query','https://cloudflare-dns.com/dns-query']"
-ruby_edit "$CONFIG_FILE" "['dns']['nameserver-policy']" "{'geosite:cn,private,apple-cn,google-cn'=>['223.5.5.5','119.29.29.29','https://dns.alidns.com/dns-query'],'+.pool.ntp.org'=>['223.5.5.5','119.29.29.29'],'time.apple.com'=>['223.5.5.5','119.29.29.29'],'time-ios.apple.com'=>['223.5.5.5','119.29.29.29'],'+.tailscale.com'=>['223.5.5.5','119.29.29.29'],'+.jsdelivr.net'=>['223.5.5.5','119.29.29.29'],'+.creamdata.xyz'=>['223.5.5.5','119.29.29.29'],'dns.alidns.com'=>['223.5.5.5'],'doh.pub'=>['119.29.29.29']}"
+ruby_edit "$CONFIG_FILE" "['dns']['nameserver-policy']" "{'geosite:cn,private,apple-cn,google-cn'=>['119.29.29.29','https://doh.pub/dns-query'],'+.pool.ntp.org'=>['119.29.29.29','223.5.5.5'],'time.apple.com'=>['119.29.29.29','223.5.5.5'],'time-ios.apple.com'=>['119.29.29.29','223.5.5.5'],'+.tailscale.com'=>['119.29.29.29','223.5.5.5'],'+.jsdelivr.net'=>['119.29.29.29','223.5.5.5'],'+.creamdata.xyz'=>['119.29.29.29','223.5.5.5'],'dns.alidns.com'=>['223.5.5.5'],'doh.pub'=>['119.29.29.29']}"
+ruby_edit "$CONFIG_FILE" "['sniffer']['override-destination']" "true"
+ruby_edit "$CONFIG_FILE" "['sniffer']['sniff']['HTTP']['override-destination']" "true"
 
 rm -f "$NODE_NAMES_FILE" "$NORMAL_NODES_FILE" "$SELF_INDEX_FILE" "$SELF_NODES_FILE" \
       "$SELF_MACHINES_FILE" "$ACTIVE_COUNTRIES_FILE" "$OTHER_NODES_FILE" \

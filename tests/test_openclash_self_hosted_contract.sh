@@ -10,6 +10,7 @@ grep -q '🖥 ${provider} · ${machine}' "$SCRIPT"
 grep -q 'hysteria2|hysteria|hy2' "$SCRIPT"
 grep -q '"DST-PORT,123,🎯Direct"' "$SCRIPT"
 grep -q "proxy-server-nameserver" "$SCRIPT"
+grep -q "override-destination" "$SCRIPT"
 grep -q '印度(\[^尼\]|\$)' "$SCRIPT"
 
 if grep -q '"DOMAIN-SUFFIX,github.com,🎯Direct"' "$SCRIPT"; then
