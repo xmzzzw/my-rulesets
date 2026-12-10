@@ -12,6 +12,20 @@ grep -q '"DST-PORT,123,🎯Direct"' "$SCRIPT"
 grep -q "proxy-server-nameserver" "$SCRIPT"
 grep -q "override-destination" "$SCRIPT"
 grep -q '印度(\[^尼\]|\$)' "$SCRIPT"
+grep -q '"DOMAIN-SUFFIX,snssdk.com,🎯Direct"' "$SCRIPT"
+grep -q "'+\.snssdk\.com'" "$SCRIPT"
+
+snssdk_line=$(grep -n '"DOMAIN-SUFFIX,snssdk.com,🎯Direct"' "$SCRIPT" | head -n 1 | cut -d: -f1)
+tiktok_line=$(grep -n '"RULE-SET,provider_24,Tiktok"' "$SCRIPT" | head -n 1 | cut -d: -f1)
+if [ "$snssdk_line" -ge "$tiktok_line" ]; then
+  echo "snssdk.com direct rule must precede Tiktok rule" >&2
+  exit 1
+fi
+
+if grep -Eq '^DOMAIN-SUFFIX,(snssdk|bytedapm)\.com$' blackmatrix7_TikTok.list clash/blackmatrix7_TikTok.list; then
+  echo "TikTok rulesets must not contain mainland CN snssdk.com/bytedapm.com" >&2
+  exit 1
+fi
 
 if grep -q '"DOMAIN-SUFFIX,github.com,🎯Direct"' "$SCRIPT"; then
   echo "github.com must not be forced direct" >&2

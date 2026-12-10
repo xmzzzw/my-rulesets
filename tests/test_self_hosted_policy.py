@@ -104,6 +104,9 @@ class SelfHostedPolicyTest(unittest.TestCase):
         rules = mod.build_rules()
         self.assertEqual(rules[0], "DEST-PORT,123,🎯Direct")
         self.assertNotIn("DOMAIN-SUFFIX,github.com,🎯Direct", rules)
+        snssdk_idx = rules.index("DOMAIN-SUFFIX,snssdk.com,🎯Direct")
+        tiktok_idx = next(i for i, r in enumerate(rules) if "blackmatrix7_TikTok.list,Tiktok" in r)
+        self.assertLess(snssdk_idx, tiktok_idx)
 
 
 if __name__ == "__main__":

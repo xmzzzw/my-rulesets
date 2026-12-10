@@ -70,6 +70,7 @@ function main(config, profileName) { ... }
 6. 印度分组正则使用 `印度([^尼]|$)`，避免将「印度尼西亚」节点误吸入印度组（兼容 BusyBox `grep -E` 与 Go RE2）。
 7. YAML 节点名用 Ruby parser 提取，避免 emoji `\U...` 转义失配。
 8. 更新脚本后必须触发完整覆写并验证实际运行配置。
+9. 抖音 / 字节国内核心域名（`snssdk.com`、`bytedapm.com`、`douyin*.com`、`amemv.com`、`zijieapi.com`、`zjcdn.com`、`byteimg.com`、`bytevcloudapi.com` 等）在 `Tiktok` 规则集之前显式直连，并同步清理 `blackmatrix7_TikTok.list` 中误收的 `snssdk.com` / `bytedapm.com`；OpenClash 旁路由建议同时在 `openclash_custom_fake_filter.list` 豁免上述域名，避免 Fake-IP 导致 QUIC 被拒与视频黑屏。
 
 ## 6. Surge
 

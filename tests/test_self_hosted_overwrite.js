@@ -103,5 +103,8 @@ assert.ok(regGroups.get('🌍 其他地区').proxies.includes('🇮🇩 ID | 印
 assert.strictEqual(regression.rules[0], 'DST-PORT,123,🎯Direct');
 assert.ok(!regression.rules.includes('DOMAIN-SUFFIX,github.com,🎯Direct'));
 assert.ok(!regression.dns['proxy-server-nameserver'].some(s => String(s).includes('127.0.0.1')));
+const snssdkIdx = regression.rules.indexOf('DOMAIN-SUFFIX,snssdk.com,🎯Direct');
+const tiktokIdx = regression.rules.indexOf('RULE-SET,provider_24,Tiktok');
+assert.ok(snssdkIdx !== -1 && tiktokIdx !== -1 && snssdkIdx < tiktokIdx, 'snssdk.com direct rule must precede Tiktok');
 
 console.log('test_self_hosted_overwrite.js: PASS');

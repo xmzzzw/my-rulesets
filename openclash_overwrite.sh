@@ -322,6 +322,31 @@ RULES=$(cat << 'EOF_RULES' | oneliner
 "RULE-SET,provider_21,Bilibili",
 "RULE-SET,provider_22,Microsoft",
 "RULE-SET,provider_23,Apple",
+"DOMAIN-SUFFIX,snssdk.com,🎯Direct",
+"DOMAIN-SUFFIX,bytedapm.com,🎯Direct",
+"DOMAIN-SUFFIX,douyin.com,🎯Direct",
+"DOMAIN-SUFFIX,douyinpic.com,🎯Direct",
+"DOMAIN-SUFFIX,douyinvod.com,🎯Direct",
+"DOMAIN-SUFFIX,douyincdn.com,🎯Direct",
+"DOMAIN-SUFFIX,douyinstatic.com,🎯Direct",
+"DOMAIN-SUFFIX,douyinliving.com,🎯Direct",
+"DOMAIN-SUFFIX,douyinact.com,🎯Direct",
+"DOMAIN-SUFFIX,douyinec.com,🎯Direct",
+"DOMAIN-SUFFIX,iesdouyin.com,🎯Direct",
+"DOMAIN-SUFFIX,amemv.com,🎯Direct",
+"DOMAIN-SUFFIX,zijieapi.com,🎯Direct",
+"DOMAIN-SUFFIX,zjcdn.com,🎯Direct",
+"DOMAIN-SUFFIX,byteimg.com,🎯Direct",
+"DOMAIN-SUFFIX,bytetos.com,🎯Direct",
+"DOMAIN-SUFFIX,bytegoofy.com,🎯Direct",
+"DOMAIN-SUFFIX,bytegecko.com,🎯Direct",
+"DOMAIN-SUFFIX,bytednsdoc.com,🎯Direct",
+"DOMAIN-SUFFIX,bytecdntp.com,🎯Direct",
+"DOMAIN-SUFFIX,bytevcloudapi.com,🎯Direct",
+"DOMAIN-SUFFIX,ecombdimg.com,🎯Direct",
+"DOMAIN-SUFFIX,ecombdstatic.com,🎯Direct",
+"DOMAIN-SUFFIX,ecombdapi.com,🎯Direct",
+"DOMAIN-SUFFIX,bdurl.net,🎯Direct",
 "RULE-SET,provider_24,Tiktok",
 "RULE-SET,provider_25,Proxies",
 "RULE-SET,provider_26,Proxies",
@@ -345,7 +370,7 @@ ruby_edit "$CONFIG_FILE" "['dns']['default-nameserver']" "['119.29.29.29','223.5
 ruby_edit "$CONFIG_FILE" "['dns']['proxy-server-nameserver']" "['119.29.29.29','223.5.5.5','https://doh.pub/dns-query','https://dns.alidns.com/dns-query']"
 ruby_edit "$CONFIG_FILE" "['dns']['direct-nameserver']" "['119.29.29.29','https://doh.pub/dns-query']"
 ruby_edit "$CONFIG_FILE" "['dns']['nameserver']" "['https://dns.google/dns-query','https://cloudflare-dns.com/dns-query']"
-ruby_edit "$CONFIG_FILE" "['dns']['nameserver-policy']" "{'geosite:cn,private,apple-cn,google-cn'=>['119.29.29.29','https://doh.pub/dns-query'],'+.pool.ntp.org'=>['119.29.29.29','223.5.5.5'],'time.apple.com'=>['119.29.29.29','223.5.5.5'],'time-ios.apple.com'=>['119.29.29.29','223.5.5.5'],'+.tailscale.com'=>['119.29.29.29','223.5.5.5'],'+.jsdelivr.net'=>['119.29.29.29','223.5.5.5'],'+.creamdata.xyz'=>['119.29.29.29','223.5.5.5'],'dns.alidns.com'=>['223.5.5.5'],'doh.pub'=>['119.29.29.29']}"
+ruby_edit "$CONFIG_FILE" "['dns']['nameserver-policy']" "{'geosite:cn,private,apple-cn,google-cn'=>['119.29.29.29','https://doh.pub/dns-query'],'+.pool.ntp.org'=>['119.29.29.29','223.5.5.5'],'time.apple.com'=>['119.29.29.29','223.5.5.5'],'time-ios.apple.com'=>['119.29.29.29','223.5.5.5'],'+.tailscale.com'=>['119.29.29.29','223.5.5.5'],'+.jsdelivr.net'=>['119.29.29.29','223.5.5.5'],'+.creamdata.xyz'=>['119.29.29.29','223.5.5.5'],'dns.alidns.com'=>['223.5.5.5'],'doh.pub'=>['119.29.29.29'],'+.snssdk.com'=>['119.29.29.29','https://doh.pub/dns-query'],'+.bytedapm.com'=>['119.29.29.29','https://doh.pub/dns-query'],'+.bytevcloudapi.com'=>['119.29.29.29','https://doh.pub/dns-query']}"
 ruby_edit "$CONFIG_FILE" "['sniffer']['override-destination']" "true"
 ruby_edit "$CONFIG_FILE" "['sniffer']['sniff']['HTTP']['override-destination']" "true"
 

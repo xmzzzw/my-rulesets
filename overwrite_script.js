@@ -264,6 +264,34 @@ function main(config, profileName) {
     'DOMAIN-SUFFIX,creamdata.xyz,🎯Direct'
   ];
 
+  const douyinDirectDomains = [
+    'snssdk.com',
+    'bytedapm.com',
+    'douyin.com',
+    'douyinpic.com',
+    'douyinvod.com',
+    'douyincdn.com',
+    'douyinstatic.com',
+    'douyinliving.com',
+    'douyinact.com',
+    'douyinec.com',
+    'iesdouyin.com',
+    'amemv.com',
+    'zijieapi.com',
+    'zjcdn.com',
+    'byteimg.com',
+    'bytetos.com',
+    'bytegoofy.com',
+    'bytegecko.com',
+    'bytednsdoc.com',
+    'bytecdntp.com',
+    'bytevcloudapi.com',
+    'ecombdimg.com',
+    'ecombdstatic.com',
+    'ecombdapi.com',
+    'bdurl.net'
+  ];
+
   ruleSets.forEach(([file, policy], idx) => {
     const providerName = `provider_${idx}`;
     ruleProviders[providerName] = {
@@ -274,6 +302,11 @@ function main(config, profileName) {
       path: `./providers/${file}`,
       interval: 86400
     };
+    if (file === 'blackmatrix7_TikTok.list') {
+      for (const domain of douyinDirectDomains) {
+        rules.push(`DOMAIN-SUFFIX,${domain},🎯Direct`);
+      }
+    }
     rules.push(`RULE-SET,${providerName},${policy}`);
   });
 

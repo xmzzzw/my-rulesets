@@ -330,6 +330,35 @@ RULESET_MAP = [
 ]
 
 
+DOUYIN_DIRECT_DOMAINS = (
+    'snssdk.com',
+    'bytedapm.com',
+    'douyin.com',
+    'douyinpic.com',
+    'douyinvod.com',
+    'douyincdn.com',
+    'douyinstatic.com',
+    'douyinliving.com',
+    'douyinact.com',
+    'douyinec.com',
+    'iesdouyin.com',
+    'amemv.com',
+    'zijieapi.com',
+    'zjcdn.com',
+    'byteimg.com',
+    'bytetos.com',
+    'bytegoofy.com',
+    'bytegecko.com',
+    'bytednsdoc.com',
+    'bytecdntp.com',
+    'bytevcloudapi.com',
+    'ecombdimg.com',
+    'ecombdstatic.com',
+    'ecombdapi.com',
+    'bdurl.net',
+)
+
+
 def build_rules():
     base = 'https://testingcf.jsdelivr.net/gh/xmzzzw/my-rulesets@main'
     rules = [
@@ -337,10 +366,10 @@ def build_rules():
         'DOMAIN-SUFFIX,jsdelivr.net,🎯Direct',
         'DOMAIN-SUFFIX,creamdata.xyz,🎯Direct',
     ]
-    rules.extend(
-        f'RULE-SET,{base}/{file},{policy},update-interval=86400'
-        for file, policy in RULESET_MAP
-    )
+    for file, policy in RULESET_MAP:
+        if file == 'blackmatrix7_TikTok.list':
+            rules.extend(f'DOMAIN-SUFFIX,{domain},🎯Direct' for domain in DOUYIN_DIRECT_DOMAINS)
+        rules.append(f'RULE-SET,{base}/{file},{policy},update-interval=86400')
     rules += ['GEOIP,CN,🎯Direct', 'FINAL,✈️Final']
     return rules
 
@@ -388,7 +417,15 @@ def to_clash(nodes, groups, _rules):
             'enable': True,
             'enhanced-mode': 'fake-ip',
             'fake-ip-range': '198.18.0.1/16',
-            'fake-ip-filter': ['*.lan', '+.local', '+.msftconnecttest.com', '+.msftncsi.com'],
+            'fake-ip-filter': [
+                '*.lan',
+                '+.local',
+                '+.msftconnecttest.com',
+                '+.msftncsi.com',
+                '+.snssdk.com',
+                '+.bytedapm.com',
+                '+.bytevcloudapi.com',
+            ],
             'default-nameserver': ['223.5.5.5', '119.29.29.29'],
             'proxy-server-nameserver': ['223.5.5.5', '119.29.29.29', 'https://dns.alidns.com/dns-query'],
             'direct-nameserver': ['223.5.5.5', '119.29.29.29'],
@@ -464,6 +501,9 @@ def to_clash(nodes, groups, _rules):
             'path': f'./providers/{file}',
             'interval': 86400,
         }
+        if file == 'blackmatrix7_TikTok.list':
+            for domain in DOUYIN_DIRECT_DOMAINS:
+                config['rules'].append(f'DOMAIN-SUFFIX,{domain},🎯Direct')
         config['rules'].append(f'RULE-SET,{provider_id},{policy}')
 
     config['rules'] += ['GEOIP,CN,🎯Direct,no-resolve', 'MATCH,✈️Final']
