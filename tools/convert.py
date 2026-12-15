@@ -92,7 +92,7 @@ PSEUDO_NODE_RE = re.compile(
 SELF_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
 SELF_GROUP = '🏠 自建节点'
 SELF_AUTO = '🏠 自建节点-自动'
-TEST_URL = 'http://www.gstatic.com/generate_204'
+TEST_URL = 'https://www.gstatic.com/generate_204'
 
 
 def parse_self_hosted_name(name):
@@ -260,7 +260,7 @@ def build_policy_groups(nodes, single_node_merge=True):
             'members': self_hosted_nodes,
             'url': TEST_URL,
             'interval': 300,
-            'tolerance': 50,
+            'tolerance': 100,
         })
 
         for machine in machines.values():
@@ -275,7 +275,7 @@ def build_policy_groups(nodes, single_node_merge=True):
                 'members': machine['nodes'],
                 'url': TEST_URL,
                 'interval': 300,
-                'tolerance': 50,
+                'tolerance': 100,
             })
 
     for country in countries:
@@ -288,7 +288,7 @@ def build_policy_groups(nodes, single_node_merge=True):
             'members': names,
             'url': TEST_URL,
             'interval': 300,
-            'tolerance': 50,
+            'tolerance': 100,
         })
 
     return groups, by_country, self_hosted_nodes
@@ -482,7 +482,7 @@ def to_clash(nodes, groups, _rules):
             group.update({
                 'url': item.get('url', TEST_URL),
                 'interval': int(item.get('interval', 300)),
-                'tolerance': int(item.get('tolerance', 50)),
+                'tolerance': int(item.get('tolerance', 100)),
             })
         config['proxy-groups'].append(group)
 

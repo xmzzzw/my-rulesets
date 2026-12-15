@@ -22,7 +22,7 @@ LOG_TIP "Start Running MyRules Custom Overwrite Scripts..."
 CONFIG_FILE="$1"
 RULE_BASE="https://testingcf.jsdelivr.net/gh/xmzzzw/my-rulesets@main/clash"
 RULE_PATH="./rule_provider"
-TEST_URL="http://www.gstatic.com/generate_204"
+TEST_URL="https://www.gstatic.com/generate_204"
 
 oneliner() {
   tr -d '\n' | sed 's/[[:space:]][[:space:]]*/ /g'
@@ -218,12 +218,12 @@ if [ -s "$SELF_NODES_FILE" ]; then
     rm -f "$MACHINE_NODE_FILE"
 
     SELF_GROUPS="${SELF_GROUPS}{\"name\"=>\"${group}\",\"type\"=>\"select\",\"proxies\"=>[\"${auto}\",${MACHINE_NODE_REFS}]},"
-    SELF_GROUPS="${SELF_GROUPS}{\"name\"=>\"${auto}\",\"type\"=>\"url-test\",\"proxies\"=>[${MACHINE_NODE_REFS}],\"url\"=>\"${TEST_URL}\",\"interval\"=>300,\"tolerance\"=>50},"
+    SELF_GROUPS="${SELF_GROUPS}{\"name\"=>\"${auto}\",\"type\"=>\"url-test\",\"proxies\"=>[${MACHINE_NODE_REFS}],\"url\"=>\"${TEST_URL}\",\"interval\"=>300,\"tolerance\"=>100},"
   done < "$SELF_MACHINES_FILE"
 
   MACHINE_GROUP_REFS="${MACHINE_GROUP_REFS%,}"
   SELF_HEAD="{\"name\"=>\"🏠 自建节点\",\"type\"=>\"select\",\"proxies\"=>[\"🏠 自建节点-自动\",${MACHINE_GROUP_REFS}]},"
-  SELF_HEAD="${SELF_HEAD}{\"name\"=>\"🏠 自建节点-自动\",\"type\"=>\"url-test\",\"proxies\"=>[${SELF_REFS}],\"url\"=>\"${TEST_URL}\",\"interval\"=>300,\"tolerance\"=>50},"
+  SELF_HEAD="${SELF_HEAD}{\"name\"=>\"🏠 自建节点-自动\",\"type\"=>\"url-test\",\"proxies\"=>[${SELF_REFS}],\"url\"=>\"${TEST_URL}\",\"interval\"=>300,\"tolerance\"=>100},"
   SELF_GROUPS="${SELF_HEAD}${SELF_GROUPS}"
 
   SELF_TOP_REF='"🏠 自建节点",'
@@ -244,7 +244,7 @@ while IFS='@' read -r cnt name regex; do
 
   COUNTRY_REFS="${COUNTRY_REFS}\"${name}\","
   COUNTRY_GROUPS="${COUNTRY_GROUPS}{\"name\"=>\"${name}\",\"type\"=>\"select\",\"proxies\"=>[\"${name}-自动\",${NODE_REFS}]},"
-  COUNTRY_GROUPS="${COUNTRY_GROUPS}{\"name\"=>\"${name}-自动\",\"type\"=>\"url-test\",\"proxies\"=>[${NODE_REFS}],\"url\"=>\"${TEST_URL}\",\"interval\"=>300,\"tolerance\"=>50},"
+  COUNTRY_GROUPS="${COUNTRY_GROUPS}{\"name\"=>\"${name}-自动\",\"type\"=>\"url-test\",\"proxies\"=>[${NODE_REFS}],\"url\"=>\"${TEST_URL}\",\"interval\"=>300,\"tolerance\"=>100},"
 done < "$ACTIVE_COUNTRIES_FILE"
 
 OTHER_GROUPS=""
@@ -253,7 +253,7 @@ if [ -s "$OTHER_NODES_FILE" ]; then
   OTHER_REFS="${OTHER_REFS%,}"
   COUNTRY_REFS="${COUNTRY_REFS}\"🌍 其他地区\","
   OTHER_GROUPS="{\"name\"=>\"🌍 其他地区\",\"type\"=>\"select\",\"proxies\"=>[\"🌍 其他地区-自动\",${OTHER_REFS}]},"
-  OTHER_GROUPS="${OTHER_GROUPS}{\"name\"=>\"🌍 其他地区-自动\",\"type\"=>\"url-test\",\"proxies\"=>[${OTHER_REFS}],\"url\"=>\"${TEST_URL}\",\"interval\"=>300,\"tolerance\"=>50},"
+  OTHER_GROUPS="${OTHER_GROUPS}{\"name\"=>\"🌍 其他地区-自动\",\"type\"=>\"url-test\",\"proxies\"=>[${OTHER_REFS}],\"url\"=>\"${TEST_URL}\",\"interval\"=>300,\"tolerance\"=>100},"
 fi
 
 TOP_REFS="${SELF_TOP_REF}${COUNTRY_REFS}"

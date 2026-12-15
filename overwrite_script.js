@@ -23,7 +23,7 @@ function main(config, profileName) {
   const SELF_PROTOCOL_RE = /^(?:ss|ssr|trojan|anytls|vmess|vless|hysteria2|hysteria|hy2|tuic|wireguard|snell|http|socks5)(?:\s|$)/i;
   const SELF_GROUP = '🏠 自建节点';
   const SELF_AUTO = '🏠 自建节点-自动';
-  const TEST_URL = 'http://www.gstatic.com/generate_204';
+  const TEST_URL = 'https://www.gstatic.com/generate_204';
 
   const countryPatterns = {
     '🇭🇰 香港': /香港|🇭🇰|(?:^|[^A-Za-z])HK(?:[^A-Za-z]|$)|Hong\s?Kong/i,
@@ -187,7 +187,7 @@ function main(config, profileName) {
       proxies: selfHostedNodes,
       url: TEST_URL,
       interval: 300,
-      tolerance: 50
+      tolerance: 100
     });
 
     for (const machine of machines) {
@@ -202,7 +202,7 @@ function main(config, profileName) {
         proxies: machine.nodes,
         url: TEST_URL,
         interval: 300,
-        tolerance: 50
+        tolerance: 100
       });
     }
   }
@@ -217,7 +217,7 @@ function main(config, profileName) {
       proxies: nodeList,
       url: TEST_URL,
       interval: 300,
-      tolerance: 50
+      tolerance: 100
     });
   }
 
