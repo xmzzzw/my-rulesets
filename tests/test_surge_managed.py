@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from tools import surge_managed as sm
 
@@ -21,6 +22,45 @@ GOOD = airport(['HK 1','HK 2','US 2'])
 
 
 class ManagedTests(unittest.TestCase):
+    def test_mixed_ip_set_does_not_force_dns_before_ai(self):
+        rules = sm.convert.build_rules(True)
+        mixed = next(i for i, r in enumerate(rules) if '/nexitallyy_Extra_CN_3.list,' in r)
+        ai = next(i for i, r in enumerate(rules) if '/AI_OpenAI.list,' in r)
+        self.assertLess(mixed, ai)
+        self.assertIn(',no-resolve,', rules[mixed])
+        self.assertEqual(sum(',no-resolve,' in r for r in rules), 1)
+        self.assertFalse(any(',no-resolve,' in r for r in sm.convert.build_rules()))
+
+    def test_native_download_uses_verified_inline_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            check = mock.Mock()
+            manifest = sm.stage(root, 'a', OPTIONS, GOOD, BASE, OWN, validator=check)[0]
+            data = sm.managed_body(manifest, root, validator=check)
+            self.assertEqual(check.call_count, 2)
+            self.assertEqual(manifest.splitlines()[0], data.splitlines()[0])
+            self.assertNotIn(b'#!include', data)
+            self.assertNotIn(b'example.org/sub', data)
+            self.assertIn(b'password=demo', data)
+            self.assertIn(b'AI_Coding.list', data)
+            next(root.glob('*.dconf')).write_bytes(b'changed')
+            with self.assertRaises(ValueError):
+                sm.managed_body(manifest, root, validator=check)
+
+    @mock.patch.object(sm.subprocess, 'run')
+    def test_local_client_is_verified(self, run):
+        client = ('127.0.0.1', 32601)
+        server = 32190
+        connected = mock.Mock(stdout='p100\nfn\nn127.0.0.1:32601->127.0.0.1:32190\n')
+        app = mock.Mock(stdout='/Applications/Surge.app/Contents/MacOS/Surge\n')
+        run.side_effect = [connected, app, connected, mock.Mock(stdout='/tmp/Surge'),
+                           connected, sm.subprocess.TimeoutExpired('lsof', 4)]
+        self.assertFalse(sm.surge_peer(('192.0.2.1', 32601), server))
+        self.assertTrue(sm.surge_peer(client, server))
+        self.assertFalse(sm.surge_peer(client, server))
+        self.assertFalse(sm.surge_peer(('127.0.0.1', 32600), server))
+        self.assertFalse(sm.surge_peer(client, server))
+
     def test_rebuild(self):
         new = airport(['HK 1', 'HK 3', 'JP 2', 'JP 3'])
         text, _, count, _ = sm.render(BASE, new, OWN, OPTIONS)
@@ -74,4 +114,5 @@ class ManagedTests(unittest.TestCase):
     @unittest.skipUnless(Path(sm.CLI).is_file(), 'Surge Mac CLI not installed')
     def test_real_checker(self):
         with tempfile.TemporaryDirectory() as directory:
-            sm.stage(Path(directory), 'demo', OPTIONS, GOOD, BASE, OWN)
+            manifest = sm.stage(Path(directory), 'demo', OPTIONS, GOOD, BASE, OWN)[0]
+            sm.managed_body(manifest, Path(directory))

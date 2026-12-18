@@ -490,7 +490,10 @@ def build_rules(ai_dedicated=False):
     for _, file, policy in rule_sources(ai_dedicated):
         if file == 'blackmatrix7_TikTok.list':
             rules.extend(f'DOMAIN-SUFFIX,{domain},🎯Direct' for domain in DOUYIN_DIRECT_DOMAINS)
-        rules.append(f'RULE-SET,{base}/{file},{policy},update-interval=86400')
+        # This mixed set contains IP-CIDR entries before the AI domain rules.
+        # Avoid requiring local DNS for an unresolved hostname at this stage.
+        suffix = ',no-resolve' if ai_dedicated and file == 'nexitallyy_Extra_CN_3.list' else ''
+        rules.append(f'RULE-SET,{base}/{file},{policy}{suffix},update-interval=86400')
     rules += ['GEOIP,CN,🎯Direct', 'FINAL,✈️Final']
     return rules
 
