@@ -54,6 +54,33 @@ class ClientTest(unittest.TestCase):
         self.expected = convert.build_policy_groups([{'name': n} for n in VPS + BASE],
                                                     ai_dedicated=True, ai_preferences=PREFS)[0]
 
+    def test_region_order_in_exported_menus(self):
+        names = ["新加坡 03", "新加坡 02", "新加坡 01", "日本 01", "日本 02", *BASE[:2]]
+        regions = ["🇭🇰 香港", "🇯🇵 日本", "🇸🇬 新加坡"]
+        tail = [name for region in regions for name in (region, region + "-自动")]
+        targets = ["loon", "shadowrocket", "quantumult-x", "sing-box"]
+        if yaml:
+            targets.extend(["stash", "stash-override"])
+        for client in targets:
+            with self.subTest(client=client):
+                rendered, _ = preview(client, names)
+                if client.startswith("stash"):
+                    groups = yaml.safe_load(rendered)["proxy-groups"]
+                    labels = [g["name"] for g in groups]
+                    routes = groups[0]["proxies"]
+                elif client == "sing-box":
+                    groups = [g for g in json.loads(rendered)["outbounds"] if "outbounds" in g]
+                    labels = [g["tag"] for g in groups]
+                    routes = groups[0]["outbounds"]
+                else:
+                    qx = client == "quantumult-x"
+                    groups = clients.sections(rendered)["policy" if qx else "proxy group"]
+                    pairs = [line.split(" = ", 1) for line in groups]
+                    labels = [rhs.split(", ")[0] if qx else lhs for lhs, rhs in pairs]
+                    routes = pairs[0][1].split(", ")[1:]
+                self.assertEqual(labels[-len(tail):], tail)
+                self.assertEqual(routes[:3], regions)
+
     def test_ini_order_rules_and_refresh(self):
         for client in ('loon', 'shadowrocket', 'quantumult-x'):
             with self.subTest(client=client):

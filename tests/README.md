@@ -17,6 +17,8 @@ sh tests/test_openclash_self_hosted_contract.sh
 
 验证内容：
 
+- 反转地区输入、改变节点数量和保留额外地区，核对主菜单、各应用和 AI 子组的顺序
+- 对照 Python、JS 和 OpenClash 的单节点地区归并顺序，并检查扩展客户端与 Stash 覆写
 - 通用 `<Provider> | <Machine-ID> | <Protocol>` 识别
 - 多 Provider / 多机器
 - `🏠 自建节点` 顶层组

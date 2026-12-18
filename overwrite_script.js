@@ -111,7 +111,6 @@ function main(config, profileName) {
   const selfHostedNodes = [];
   const machineMap = new Map();
   const countryNodes = { '🌍 其他地区': [] };
-  Object.keys(countryPatterns).forEach(country => { countryNodes[country] = []; });
 
   // Re-applying a local overlay must be safe. Never let a changed endpoint
   // silently claim the name of a trusted private proxy.
@@ -166,6 +165,8 @@ function main(config, profileName) {
     for (const [country, regex] of Object.entries(countryPatterns)) {
       if (regex.test(name)) { matched = country; break; }
     }
+    // Allocate on first sight so singletons join Other in Surge input order.
+    if (!countryNodes[matched]) countryNodes[matched] = [];
     countryNodes[matched].push(name);
   }
 
@@ -178,9 +179,15 @@ function main(config, profileName) {
     }
   }
 
+  // Match Surge independently of node counts and regex precedence.
+  const regionOrder = '香港 日本 新加坡 美国 台湾 德国 英国 荷兰 法国 加拿大 韩国 澳大利亚 印度 俄罗斯 土耳其'.split(' ');
+  const regionRank = name => {
+    const rank = regionOrder.indexOf(name.split(' ')[1]);
+    return rank < 0 ? regionOrder.length : rank;
+  };
   const countryGroupNames = Object.keys(countryNodes)
     .filter(country => country !== '🌍 其他地区')
-    .sort((a, b) => countryNodes[b].length - countryNodes[a].length);
+    .sort((a, b) => regionRank(a) - regionRank(b) || (a < b ? -1 : a > b ? 1 : 0));
 
   if (countryNodes['🌍 其他地区'].length > 0) {
     countryGroupNames.push('🌍 其他地区');

@@ -147,6 +147,36 @@ class DedicatedTests(unittest.TestCase):
         # Applying the same private overlay twice must not duplicate nodes.
         self.assertEqual(preview(router, {"proxies": self.proxies})["proxies"], router["proxies"])
 
+    def test_surge_region_order_survives_refresh(self):
+        # Deliberately reverse the input and change both ties and node counts.
+        regions = ["🇭🇰 香港", "🇯🇵 日本", "🇸🇬 新加坡", "🇺🇸 美国", "🇨🇳 台湾", "🇩🇪 德国",
+                   "🇬🇧 英国", "🇳🇱 荷兰", "🇫🇷 法国", "🇨🇦 加拿大", "🇰🇷 韩国",
+                   "🇦🇺 澳大利亚", "🇮🇳 印度", "🇷🇺 俄罗斯", "🇹🇷 土耳其",
+                   "🇧🇷 巴西", "🇮🇪 爱尔兰", "🌍 其他地区"]
+        for refreshed in (False, True):
+            order = regions[:-1] if refreshed else reversed(regions[:-1])
+            names = [region + suffix for region in order for suffix in (" 02", " 01")]
+            names.extend(["波兰 1", "unlabelled", "泰国 1"])
+            names.extend(["日本 03", "日本 04"] if refreshed else ["新加坡 03"])
+            source = {"proxies": [dict(self.source["proxies"][0], name=n) for n in names]}
+            nodes = self.proxies + source["proxies"]
+            for dedicated in (False, True):
+                with self.subTest(refresh=refreshed, dedicated=dedicated):
+                    groups, by_country, _ = convert.build_policy_groups(nodes, ai_dedicated=dedicated)
+                    self.assertEqual(list(by_country), regions)
+                    self.assertEqual(by_country[regions[-1]], ["unlabelled", "波兰 1", "泰国 1"])
+                    self.assertEqual(by_country[regions[0]], ["🇭🇰 香港 02", "🇭🇰 香港 01"])
+                    expected = [(g["name"], g["members"]) for g in groups]
+                    pairs = [label for r in regions for label in (r, r + "-自动")]
+                    self.assertEqual([k for k, _ in expected[-len(pairs):]], pairs)
+                    for name, members in expected:
+                        if name in ("Proxies", "AI", "Netflix", "✈️Final") or name.startswith("AI · "):
+                            self.assertEqual([x for x in members if x in regions], regions)
+                    js = js_preview({"proxies": nodes}, {"aiDedicated": dedicated})
+                    router = preview(source, {"proxies": self.proxies}) if dedicated else preview({"proxies": nodes})
+                    for client in (js, router):
+                        self.assertEqual([(g["name"], g["proxies"]) for g in client["proxy-groups"]], expected)
+
     def test_machine_shortcuts_append_only(self):
         apps = ("Netflix HBO DisneyPlus YouTube Bahamut Bilibili MyTVSuper Telegram Crypto "
                 "Steam Epic Xbox PlayStation Microsoft Scholar Apple Google Tiktok").split()

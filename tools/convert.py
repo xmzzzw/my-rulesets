@@ -26,6 +26,16 @@ import tempfile
 import shlex
 from collections import defaultdict, OrderedDict
 
+# Display order is independent of region matching priority and provider size.
+SURGE_REGION_ORDER = '香港 日本 新加坡 美国 台湾 德国 英国 荷兰 法国 加拿大 韩国 澳大利亚 印度 俄罗斯 土耳其'.split()
+
+
+def region_sort_key(region):
+    label = region.partition(' ')[2]
+    rank = SURGE_REGION_ORDER.index(label) if label in SURGE_REGION_ORDER else len(SURGE_REGION_ORDER)
+    return rank, region
+
+
 COUNTRY_MAP = {
     'HK': '🇭🇰 香港', 'SG': '🇸🇬 新加坡', 'JP': '🇯🇵 日本',
     'US': '🇺🇸 美国', 'UK': '🇬🇧 英国', 'GB': '🇬🇧 英国',
@@ -311,7 +321,7 @@ def build_policy_groups(nodes, single_node_merge=True, ai_dedicated=False, ai_pr
 
     countries = sorted(
         (country for country in by_country if country != '🌍 其他地区'),
-        key=lambda country: -len(by_country[country]),
+        key=region_sort_key,
     )
     if by_country.get('🌍 其他地区'):
         countries.append('🌍 其他地区')
@@ -409,7 +419,7 @@ def build_policy_groups(nodes, single_node_merge=True, ai_dedicated=False, ai_pr
         if group['type'] == 'select' and 'Proxies' in options and options[0] != 'Proxies':
             group['default-selected'] = options[0]
             group['members'] = ['Proxies'] + [m for m in options if m != 'Proxies']
-    return groups, by_country, self_hosted_nodes
+    return groups, {name: by_country[name] for name in countries}, self_hosted_nodes
 
 
 RULESET_MAP = [
@@ -852,7 +862,7 @@ def main():
         })
         print(f'   🏠 自建节点: {len(self_nodes)} 个协议节点 / {machine_count} 台机器')
 
-    for country, names in sorted(by_country.items(), key=lambda item: -len(item[1])):
+    for country, names in by_country.items():
         if names:
             print(f'   {country}: {len(names)}')
 
