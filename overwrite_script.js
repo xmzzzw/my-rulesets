@@ -261,7 +261,7 @@ function main(config, profileName) {
           if (members.length) tests.set(`${machine.groupName}-${kind} 自动`, members);
         }
         const first = machine.nodes.find(n => machine.tokens.get(n) === 'trojan') || machine.nodes[0];
-        choices = [first].concat(Array.from(tests.keys()), machine.nodes.filter(n => n !== first));
+        choices = Array.from(tests.keys()).concat(first, machine.nodes.filter(n => n !== first));
       }
       groups.push({ name: machine.groupName, type: 'select', proxies: choices });
       for (const [name, proxies] of tests) {
@@ -300,6 +300,13 @@ function main(config, profileName) {
     }
     if (skipped && typeof console !== 'undefined' && typeof console.warn === 'function') {
       console.warn('MyRules: invalid or unavailable AI preference skipped; standard choices retained.');
+    }
+  }
+  // Display Proxies first, retaining the original default (including DIRECT).
+  for (const group of groups) {
+    if (group.type === 'select' && group.proxies.indexOf('Proxies') > 0) {
+      group['default-selected'] = group.proxies[0];
+      group.proxies = ['Proxies'].concat(group.proxies.filter(p => p !== 'Proxies'));
     }
   }
   const ruleProviders = {};

@@ -68,7 +68,7 @@ class ManagedTests(unittest.TestCase):
         self.assertNotIn('HK 2', text)
         self.assertNotIn('US 2', text)
         self.assertIn('🇯🇵 日本 = select', text)
-        self.assertIn('AI · Claude = select, AI, 🖥 Cloud · US-01', text)
+        self.assertIn('AI · Claude = select, Proxies, AI, 🖥 Cloud · US-01', text)
         self.assertEqual(text.count('RULE-SET,'), 38)
         self.assertNotIn('FINAL,DIRECT', text)
         self.assertNotIn('AI = select, DIRECT', text)
@@ -106,7 +106,7 @@ class ManagedTests(unittest.TestCase):
         pref={'AI · Claude':'Cloud | US-01 | Trojan'}
         cfg=dict(OPTIONS,pins={'Google':'HK 2'})
         text=sm.render(BASE,GOOD,OWN,cfg,pref)[0]
-        self.assertIn('AI · Claude = select, Cloud | US-01 | Trojan, AI',text)
+        self.assertIn('AI · Claude = select, Proxies, Cloud | US-01 | Trojan, AI',text)
         self.assertIn('HK 2',next(l for l in text.splitlines() if l.startswith('Google =')))
         text=sm.render(BASE,airport(['JP 1','JP 2']),OWN,cfg,pref)[0]
         self.assertNotIn('HK 2',text)

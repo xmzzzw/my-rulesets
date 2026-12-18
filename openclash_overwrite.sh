@@ -255,7 +255,7 @@ unless self_nodes.empty?
         tests["#{name}-#{kind} 自动"] = subset unless subset.empty?
       end
       first = members.key("trojan") || members.keys.first
-      choices = [first] + tests.keys + (members.keys - [first])
+      choices = tests.keys + [first] + (members.keys - [first])
     else
       choices = tests.keys + members.keys
     end
@@ -276,6 +276,13 @@ preferences.each do |name, member|
     next
   end
   group["proxies"] = [member] + (group["proxies"] - [member])
+end
+# Apply display order after preferences. Preserve the independent initial choice.
+groups.each do |group|
+  options = group["proxies"]
+  next unless group["type"] == "select" && options.include?("Proxies") && options.first != "Proxies"
+  group["default-selected"] = options.first
+  group["proxies"] = ["Proxies"] + (options - ["Proxies"])
 end
 print "PREF_SKIPPED:" if preferences_skipped
 puts groups.inspect

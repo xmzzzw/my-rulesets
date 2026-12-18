@@ -22,7 +22,8 @@ sh tests/test_openclash_self_hosted_contract.sh
 - `🏠 自建节点` 顶层组
 - `🖥 Provider · Machine` 机器组
 - 顶层/机器 `url-test` 均直接引用真实节点
-- `AI` 与 `Proxies` 的 self-hosted 优先项
+- 原本含有 `Proxies` 的选择器将其置顶，AI 偏好和直连初始选择单独核对
+- VPS 自动项在固定协议前，固定协议保持原顺序
 - self-hosted 不泄漏进国家组或 `🌍 其他地区`
 - 无 self-hosted 时保持机场-only 行为
 - 七协议转换、证书指纹、错误脱敏、输出权限

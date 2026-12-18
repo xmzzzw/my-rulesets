@@ -108,7 +108,8 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(overlay['rules'][-1], 'MATCH,✈️Final')
         self.assertIn('RULE-SET,ai_Claude,AI · Claude', overlay['rules'])
         groups = {g['name']: g for g in overlay['proxy-groups']}
-        self.assertEqual(groups['AI · Claude']['proxies'][0], VPS[0])
+        self.assertEqual(groups['AI · Claude']['proxies'][:2], ['Proxies', VPS[0]])
+        self.assertTrue(all('default-selected' not in g for g in groups.values()))
         self.assertEqual(groups['🇭🇰 香港']['proxies'], ['🇭🇰 香港-自动'])
         hk, other = groups['🇭🇰 香港-自动'], groups['🌍 其他地区-自动']
         self.assertTrue(hk['include-all-proxies'])
@@ -134,6 +135,10 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(cfg['route']['rules'][-1]['rule_set'], ['geoip-cn'])
         self.assertEqual(cfg['route']['final'], '✈️Final')
         self.assertEqual(cfg['outbounds'][1]['default'], SECOND)
+        selectors = {g['tag']: g for g in cfg['outbounds'] if g['type'] == 'selector'}
+        self.assertEqual(selectors['AI']['outbounds'][0], 'Proxies')
+        self.assertEqual(selectors['AI · Claude']['default'], VPS[0])
+        self.assertEqual(selectors['🎯Direct']['default'], selectors['🎯Direct']['outbounds'][1])
         self.assertTrue(any('openai.com' in r.get('domain_suffix', [])
                             and r['outbound'] == 'AI · OpenAI' for r in cfg['route']['rules']))
         if shutil.which('sing-box'):

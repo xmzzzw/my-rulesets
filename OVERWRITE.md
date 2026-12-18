@@ -34,6 +34,10 @@
 
 `Proxies`、普通应用、普通模式的 `AI` 和 `✈️Final` 在原有成员末尾依次增加每台机器。AI 专用模式下 `AI` 和各个 AI 子组已能直接选机器，不再追加重复项。组名、所有应用顺序、国家组和主规则优先级都沿用原配置。没有自建机器时不生成任何自建入口。详见[本地 AI 偏好](SELF_HOSTED.md#11-可选的本地-ai-偏好)。
 
+所有已有 `Proxies` 的选择器都将它移到首位，包括普通模式的 `AI`、专用模式的 `AI` 和七个子组、`🎯Direct`。其他组不添加该选项。AI 偏好排在 `Proxies` 之后，其余选项保持相对顺序。每台 VPS 先列已有的全自动、TCP 自动、QUIC 自动，再列固定协议。AI 专用模式中首个 Trojan 仍排在其他固定协议之前。
+
+Mihomo 覆写通过 `default-selected` 保留初始选择。`🎯Direct` 默认选 `DIRECT`，专用模式的 `AI` 默认选首台机器，子组默认跟随 `AI`。部署前记录现有选择。对于忽略此字段或优先使用缓存的客户端，在覆写和订阅刷新后核对实际选中项，尤其是直连、AI 偏好及固定协议。
+
 ## 3. FlClash
 
 配置 → 覆写 → 脚本模式，导入：
@@ -112,7 +116,7 @@ MYRULES_CUSTOM_DIR="$PRIVATE_DIR" sh tests/render_openclash.sh "$INPUT" "$PREVIE
 
 ## 6. Surge
 
-仅需静态快照时可用本地节点文件生成。规则集仍然远程引用。
+Surge 无缓存时按首项选择。加载后先恢复 `🎯Direct → DIRECT`，再按[刷新说明](SURGE_REFRESH.md)恢复 AI 和机器选中项。仅需静态快照时可用本地节点文件生成。规则集仍然远程引用。
 
 ```bash
 python3 tools/convert.py --input <配置> --format surge

@@ -2,7 +2,9 @@
 
 ## 机器直选与订阅更新
 
-保留原有策略组、所有应用及成员顺序。Proxies、普通应用、普通模式的 AI 和 ✈️Final 在已有选项末尾追加每台 VPS。AI 专用模式保留原有七组和独立协议入口。机器组中的切换会影响所有跟随者，要单独固定某个 AI 服务时，直接在对应子组选择真实协议节点。使用本地 `--ai-preferences`、JS `myrules-ai-preferences` 或 OpenClash `myrules-ai-preferences.json` 设置特定组的初始选择。未指定的组保留原默认项。
+策略组的名称、数量和排列不变。所有原本含有 `Proxies` 的选择器都将它移到首位，包括普通模式的 `AI`、专用模式的 `AI` 和七个子组，以及 `🎯Direct`。其他组不新增 `Proxies`。指定的 AI 偏好紧随 `Proxies`，其余选项保持相对顺序。每台 VPS 先列全自动、TCP 自动、QUIC 自动（仅显示已有项），再按原顺序列固定协议。AI 专用模式中，首个 Trojan 仍排在固定协议最前。
+
+Mihomo 用 `default-selected`、sing-box 用 `default` 单独指定初始选择。`🎯Direct` 默认直连，AI 专用模式默认选择首台机器，七个子组跟随 `AI`。已保存的选择可能优先生效。Surge 没有缓存时按首项选择，部署时须恢复原选择，先确认 `🎯Direct → DIRECT`，再核对 AI 和各台 VPS 的实际出口。
 
 - [Surge Mac 安全刷新](../SURGE_REFRESH.md)提供原生动态引用和本机校验后重新生成两种方式。使用本地地址文件可避免把订阅 URL 写进命令历史。
 - [扩展客户端](../CLIENTS.md)覆盖 Stash、Stash 覆写、Loon、Shadowrocket、Quantumult X 和 sing-box，列明各自的刷新边界。
@@ -22,6 +24,7 @@ python3 tools/convert.py --input <文件或URL> --format clash
 ```text
 --format surge|clash|auto
 --ai-dedicated
+--ai-preferences <本地 JSON 文件>
 --private-proxies <本地 Surge 文件>
 --output <path>
 --subscription-refresh
@@ -35,6 +38,8 @@ python3 tools/convert.py --input <文件或URL> --format clash
 python3 tools/convert.py --input "$AIRPORT" --private-proxies "$PRIVATE" --ai-dedicated --format surge --output "$PROFILE"
 python3 tools/convert.py --input "$AIRPORT" --private-proxies "$PRIVATE" --ai-dedicated --format clash --output "$YAML_PROFILE"
 ```
+
+用 [AI 偏好文件](../SELF_HOSTED.md#11-可选的本地-ai-偏好) 可为每个服务指定机器、机场地区或真实协议。导出 Surge 时偏好体现在菜单顺序中，首次加载或丢失缓存后需手动选中目标。
 
 输入均为 Surge `[Proxy]` 节点行，Clash 导出需要 PyYAML。私有文件仅从本地读取，节点先于机场节点合并。请在仓库外生成并保管 0600 的输出。优先使用本地输入文件，避免在命令行参数或历史记录中保存含凭据的 URL。
 

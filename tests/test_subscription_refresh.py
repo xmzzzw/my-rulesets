@@ -52,7 +52,7 @@ class SubscriptionRefreshTests(unittest.TestCase):
         self.assertEqual(out.count('192.0.2.1'), 1)
         self.assertNotIn('192.0.2.2', out)
         self.assertNotIn('HK 02', out)
-        self.assertIn('AI · Gemini = select, 🇯🇵 日本, AI,', out)
+        self.assertIn('AI · Gemini = select, Proxies, 🇯🇵 日本, AI,', out)
         self.assertIn('🖥 Demo · US', out)
         self.assertEqual(self.output.stat().st_mode & 0o777, 0o600)
         markers = [s for s in out.splitlines() if 'policy-regex-filter=' in s]
