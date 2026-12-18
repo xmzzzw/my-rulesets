@@ -2,6 +2,8 @@
 
 [主入口](USAGE.md)继续负责 Surge、Mihomo、FlClash、Clash Verge Rev 和 OpenClash。其他客户端用 `tools/clients.py` 读取**目标客户端原生的本地节点文件**。已有的协议、传输、证书及认证字段由原客户端处理。本工具不交换不同客户端的私有协议字段，也不访问订阅 URL。
 
+各格式与 Stash 覆写沿用 [Surge 地区顺序](SELF_HOSTED.md#地区显示顺序)。切换订阅或更新节点后，同一地区在各菜单中的相对位置保持一致。动态引入的节点由客户端显示，Stash 的具体排序见下文。
+
 ## 使用
 
 输入、私有节点、AI 偏好和输出均放在仓库外。用客户端或现有订阅工具将机场订阅更新到本地原生源文件。私有文件使用同一种格式，只有符合 [Self-hosted V2](SELF_HOSTED.md) 命名规范的节点。需要 Python 3.9+，Stash 还需要 PyYAML。

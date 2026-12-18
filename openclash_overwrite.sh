@@ -217,7 +217,11 @@ end
 regions.keys.each do |country|
   regions[other].concat(regions.delete(country)) if country != other && regions[country].size < 2
 end
-region_names = regions.keys.reject { |name| name == other }.sort_by { |name| -regions[name].size }
+# Keep matching precedence separate from the shared Surge display order.
+region_order = %w[香港 日本 新加坡 美国 台湾 德国 英国 荷兰 法国 加拿大 韩国 澳大利亚 印度 俄罗斯 土耳其]
+region_names = regions.keys.reject { |name| name == other }.sort_by do |name|
+  [region_order.index(name.split.last) || region_order.length, name]
+end
 region_names << other if regions.key?(other)
 self_ref = self_nodes.empty? ? [] : ["🏠 自建节点"]
 groups = []
