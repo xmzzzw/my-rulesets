@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Guarded, local Surge Mac subscription updates. No external Python packages.
 
-Only versioned local include references are returned to Surge. The airport URL,
-node definitions and local sections never leave this machine via this endpoint.
+The airport URL is never returned. Full profile responses are private and only
+served over loopback to a verified local Surge process.
 See SURGE_REFRESH.md for the store layout and recovery procedure.
 """
 import argparse
@@ -171,6 +171,48 @@ def generate(store, key, options, raw, folder=PROFILE_DIR):
     return stage(folder, key, options, raw, origin, private, prefs=prefs)
 
 
+def surge_peer(client, port):
+    """Accept a full profile request only from the local Surge process."""
+    if client[0] != '127.0.0.1':
+        return False
+    expected = f'n127.0.0.1:{client[1]}->127.0.0.1:{port}'
+    try:
+        sockets = subprocess.run(
+            ['/usr/sbin/lsof', '-nP', '-a', '-iTCP:' + str(port),
+             '-sTCP:ESTABLISHED', '-Fpn'], check=True,
+            text=True, capture_output=True, timeout=4)
+        pid = None
+        for line in sockets.stdout.splitlines():
+            if re.fullmatch(r'p[0-9]+', line):
+                pid = line[1:]
+            elif line == expected and pid:
+                exe = subprocess.run(
+                    ['/bin/ps', '-p', pid, '-o', 'comm='], check=True,
+                    text=True, capture_output=True, timeout=2)
+                return exe.stdout.strip() == '/Applications/Surge.app/Contents/MacOS/Surge'
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        pass
+    return False
+
+
+def managed_body(manifest, folder=PROFILE_DIR, validator=check):
+    """Surge 6.12 validates downloads without a local base for relative includes."""
+    refs = set(re.findall(rb'^#!include (MR-[a-zA-Z0-9_-]+-([0-9a-f]{20})\.dconf)$',
+                          manifest, re.M))
+    if len(refs) != 1:
+        raise ValueError('Invalid managed version')
+    name, digest = refs.pop()
+    data = (folder / name.decode('ascii')).read_bytes()
+    if hashlib.sha256(data).hexdigest()[:20].encode() != digest:
+        raise ValueError('Invalid managed content')
+    body = manifest.splitlines()[0] + b'\n# Local version ' + name + b'\n' + data
+    with tempfile.NamedTemporaryFile(dir=folder, prefix='.mr-check-', suffix='.conf') as f:
+        f.write(body)
+        f.flush()
+        validator(Path(f.name))
+    return body
+
+
 def serve(store):
     config = json.loads((store / 'settings.json').read_text(encoding='utf-8'))
     port = config['port']
@@ -189,10 +231,14 @@ def serve(store):
                 if not secrets.compare_digest(('http://' + host + self.path).encode(),
                                               options['local'].encode()):
                     continue
+                if not surge_peer(self.client_address, port):
+                    self.send_error(403)
+                    return
                 status = {'at': int(time.time()), 'ok': False}
                 try:
                     raw = fetch(options['source'])
                     result, count, groups = generate(store, key, options, raw)
+                    result = managed_body(result)
                     status.update(ok=True, nodes=count, groups=groups)
                 except Exception as exc:
                     status['failure'] = type(exc).__name__
