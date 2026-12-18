@@ -52,6 +52,8 @@ function main(config, profileName) { ... }
 
 脚本 profile 通常为本地文件；GitHub 更新不会自动替换本地脚本。
 
+JS 在本地覆写传入 `myrules-ai-dedicated: true` 即启用 AI 专用模式。脚本读取后移除该字段。程序化调用可用 `main(config, {aiDedicated: true})`。请在运行脚本前把私有节点与机场节点合并到 `proxies` 数组。
+
 ## 5. OpenClash
 
 覆写脚本：
@@ -59,6 +61,19 @@ function main(config, profileName) { ... }
 ```text
 /etc/openclash/custom/openclash_custom_overwrite.sh
 ```
+
+### AI 专用模式与预检
+
+在 `/etc/openclash/custom/` 内保存两个本机文件。用 `myrules-proxies.yaml` 的顶层 `proxies` 数组保存私有 Mihomo 节点，权限设为 0600。开关 `myrules-ai.enabled` 以文件是否存在为准。先在受控副本检查，最后才在网关启用开关。
+
+```sh
+# 参数为临时测试目录、原始订阅副本和一个尚不存在的新输出路径
+MYRULES_CUSTOM_DIR="$PRIVATE_DIR" sh tests/render_openclash.sh "$INPUT" "$PREVIEW"
+```
+
+预检在独立进程模拟覆写函数，仅写新的私有文件。请将渲染结果留在仓库外。脚本预检可检查节点顺序、策略和文件结构，仍需使用实际 Mihomo 内核做配置校验。上线时确保 OpenClash 提供 `ruby_arr_head_add_file`。Ruby 读取两份本地文件的节点名，在内存中生成分组。覆写记录中只传入文件路径和策略名称，私有节点在 OpenClash 重放时合并到运行配置。
+
+预先准备 `rule_provider/AI_<服务>.list` 的本地缓存可减少初次拉取失败的风险。下发后核对七个 `ai_<服务>` 的规则条数，确认普通应用仍走机场，并在重新拉取订阅后复测。回退时移走开关文件，恢复原脚本并从原始机场订阅重新完整覆写。切勿把已合并私有节点的运行配置覆盖回订阅源。
 
 ### 关键约束
 

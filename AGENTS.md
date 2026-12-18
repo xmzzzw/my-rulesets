@@ -39,6 +39,12 @@
 
 ---
 
+## AI 专用模式
+
+按 `SELF_HOSTED.md` 第 9 节维护显式开启的独立分流。下文自建节点优先的旧顺序仅用于未开启此模式的配置。启用时 `Proxies` 优先机场，`AI` 优先首台机器，机器首选本机 Trojan。OpenAI、Claude、Gemini、Grok、Perplexity、Coding、Other 首选跟随 AI，并各自可选机场地区或指定协议。机器可生成 TCP 和 QUIC 自动组，真实节点与国家组分离。独立规则替换原聚合规则，其他 provider 编号保持不变。
+
+三端入口分别为 `--ai-dedicated`（可指定 `--private-proxies`）、JS 的 `myrules-ai-dedicated: true` 和 OpenClash custom 目录的 `myrules-ai.enabled` 配合私有 `myrules-proxies.yaml`。使用 `tests/render_openclash.sh` 离线演练，并执行 `python3 -m unittest discover -s tests -v`。禁止将运行配置、代理凭据或订阅地址写入仓库或日志。
+
 # 1. Self-hosted V2 唯一合同
 
 唯一规范文件：`SELF_HOSTED.md`。
@@ -219,9 +225,6 @@ ruby_edit "$CONFIG_FILE" "['proxy-groups']" "$GROUPS"
 
 ```text
 DOMAIN-SUFFIX,jsdelivr.net,🎯Direct
-DOMAIN-SUFFIX,githubusercontent.com,🎯Direct
-DOMAIN-SUFFIX,github.com,🎯Direct
-DOMAIN-SUFFIX,raw.githubusercontent.com,🎯Direct
 DOMAIN-SUFFIX,creamdata.xyz,🎯Direct
 ```
 
