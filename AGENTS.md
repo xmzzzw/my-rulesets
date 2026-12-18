@@ -2,7 +2,9 @@
 
 ## 机器直选与订阅更新
 
-保留原有策略组、所有应用及成员顺序。Proxies、普通应用、普通模式的 AI 和 ✈️Final 在已有选项末尾追加每台 VPS。AI 专用模式保留原有七组和独立协议入口。机器组中的切换会影响所有跟随者，要单独固定某个 AI 服务时，直接在对应子组选择真实协议节点。使用本地 `--ai-preferences`、JS `myrules-ai-preferences` 或 OpenClash `myrules-ai-preferences.json` 设置特定组的初始选择。未指定的组保留原默认项。
+策略组的名称、数量和排列不变。所有原本含有 `Proxies` 的选择器都将它移到首位，包括普通模式的 `AI`、专用模式的 `AI` 和七个子组，以及 `🎯Direct`。其他组不新增 `Proxies`。指定的 AI 偏好紧随 `Proxies`，其余选项保持相对顺序。每台 VPS 先列全自动、TCP 自动、QUIC 自动（仅显示已有项），再按原顺序列固定协议。AI 专用模式中，首个 Trojan 仍排在固定协议最前。
+
+Mihomo 用 `default-selected`、sing-box 用 `default` 单独指定初始选择。`🎯Direct` 默认直连，AI 专用模式默认选择首台机器，七个子组跟随 `AI`。已保存的选择可能优先生效。Surge 没有缓存时按首项选择，部署时须恢复原选择，先确认 `🎯Direct → DIRECT`，再核对 AI 和各台 VPS 的实际出口。
 
 - [Surge Mac 安全刷新](SURGE_REFRESH.md)提供原生动态引用和本机校验后重新生成两种方式。使用本地地址文件可避免把订阅 URL 写进命令历史。
 - [扩展客户端](CLIENTS.md)覆盖 Stash、Stash 覆写、Loon、Shadowrocket、Quantumult X 和 sing-box，列明各自的刷新边界。
@@ -49,7 +51,9 @@
 
 ## AI 专用模式
 
-按 `SELF_HOSTED.md` 第 9 节维护显式开启的独立分流。下文自建节点优先的旧顺序仅用于未开启此模式的配置。启用时 `Proxies` 优先机场，`AI` 优先首台机器，机器首选本机 Trojan。OpenAI、Claude、Gemini、Grok、Perplexity、Coding、Other 首选跟随 AI，并各自可选机场地区或指定协议。机器可生成 TCP 和 QUIC 自动组，真实节点与国家组分离。独立规则替换原聚合规则，其他 provider 编号保持不变。
+按 `SELF_HOSTED.md` 第 9 节维护独立分流。启用后，`Proxies` 优先机场。OpenAI、Claude、Gemini、Grok、Perplexity、Coding、Other 可各自选择机器、机场地区或指定协议。机器的自动组只测试本机真实节点，私有节点与国家组分离。独立规则替换原聚合规则，其他 provider 编号保持不变。
+
+生成器、JS 和 OpenClash 的本地 AI 偏好入口依次为 `--ai-preferences`、`myrules-ai-preferences` 和 `myrules-ai-preferences.json`。只有单个服务需要固定协议时，在该子组直接选择真实节点，以免影响同一机器的其他使用者。
 
 三端入口分别为 `--ai-dedicated`（可指定 `--private-proxies`）、JS 的 `myrules-ai-dedicated: true` 和 OpenClash custom 目录的 `myrules-ai.enabled` 配合私有 `myrules-proxies.yaml`。使用 `tests/render_openclash.sh` 离线演练，并执行 `python3 -m unittest discover -s tests -v`。禁止将运行配置、代理凭据或订阅地址写入仓库或日志。
 
@@ -126,19 +130,22 @@ url-test → url-test → real proxy
 
 ## 1.4 应用组
 
-存在 self-hosted 时：
+以下是普通模式有自建节点且未设置偏好时的选项顺序。
 
 ```text
 Proxies
-→ 第一项：🏠 自建节点
+→ 🏠 自建节点
+→ 国家组
+→ 各台机器
 ```
 
 ```text
 AI
-→ 第一项：🏠 自建节点
 → Proxies
+→ 🏠 自建节点
 → 🎯Direct
 → 国家组
+→ 各台机器
 ```
 
 普通应用组：
@@ -148,9 +155,10 @@ Proxies
 🎯Direct
 🏠 自建节点
 国家组...
+各台机器...
 ```
 
-`✈️Final` 同样显式提供 `🏠 自建节点`。
+`✈️Final` 与普通应用相同。`🎯Direct` 仅列 `Proxies`、`DIRECT`，初始选择保持直连。
 
 ---
 
@@ -286,8 +294,10 @@ Lisa | LAX-01 | HY2
 
 必须验证：
 
-- `Proxies` 第一项为 `🏠 自建节点`
-- `AI` 第一项为 `🏠 自建节点`
+- 普通模式有自建时 `Proxies` 首项为 `🏠 自建节点`，AI 专用模式优先机场
+- 仅原有 `Proxies` 的选择器将其置顶，其余成员保持相对顺序，显式 AI 偏好仅次于 `Proxies`
+- 机器组的全自动、TCP 自动和 QUIC 自动在固定协议前，固定协议保持原排序
+- 分别核对菜单顺序、初始值与运行时选中项，特别是 `🎯Direct`、AI 总组及七个子组
 - 顶层 self auto 直接引用真实节点
 - 每台机器组结构正确
 - self-hosted 不进入美国组/其他地区

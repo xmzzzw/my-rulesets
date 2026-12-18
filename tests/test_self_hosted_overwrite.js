@@ -37,7 +37,10 @@ const out = main(JSON.parse(JSON.stringify(config)));
 const groups = groupMap(out);
 
 assert.strictEqual(groups.get('Proxies').proxies[0], '🏠 自建节点');
-assert.strictEqual(groups.get('AI').proxies[0], '🏠 自建节点');
+assert.strictEqual(groups.get('AI').proxies[0], 'Proxies');
+assert.strictEqual(groups.get('AI')['default-selected'], '🏠 自建节点');
+assert.deepStrictEqual(Array.from(groups.get('🎯Direct').proxies), ['Proxies', 'DIRECT']);
+assert.strictEqual(groups.get('🎯Direct')['default-selected'], 'DIRECT');
 
 assert.deepStrictEqual(
   Array.from(groups.get('🏠 自建节点').proxies),

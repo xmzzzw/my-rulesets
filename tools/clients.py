@@ -149,7 +149,8 @@ def stash(source, private, dedicated, preferences, overlay):
         # subscription nodes in the overlay, or they'd survive after removal.
         profile['proxies'] = extra if overlay else extra + base_nodes
     profile['proxy-groups'] = [
-        {('proxies' if key == 'members' else key): value for key, value in group.items()}
+        {('proxies' if key == 'members' else key): value for key, value in group.items()
+         if key != 'default-selected'}
         for group in groups
     ]
     if overlay:
@@ -319,7 +320,8 @@ def sing_box(source, private, dedicated, preferences, omitted):
         members = [direct['tag'] if m == 'DIRECT' else m for m in group['members']]
         out = {'tag': group['name'], 'outbounds': members}
         if group['type'] == 'select':
-            out.update(type='selector', default=members[0])
+            initial = group.get('default-selected', group['members'][0])
+            out.update(type='selector', default=direct['tag'] if initial == 'DIRECT' else initial)
         else:
             out.update(type='urltest', url=group['url'], interval=f"{group['interval']}s",
                        tolerance=group['tolerance'])

@@ -111,13 +111,16 @@ class DedicatedTests(unittest.TestCase):
         groups, _, self_names = convert.build_policy_groups(self.nodes, ai_dedicated=True)
         members = {group["name"]: group["members"] for group in groups}
         self.assertEqual(members["Proxies"][0], "🇺🇸 美国")
-        self.assertEqual(members["AI"][0], MACHINE)
-        self.assertTrue(members[MACHINE][0].endswith("| Trojan"))
+        self.assertEqual(members["AI"][:2], ["Proxies", MACHINE])
+        self.assertEqual(members[MACHINE][:3], [MACHINE + suffix for suffix in
+                                               ("-自动", "-TCP 自动", "-QUIC 自动")])
+        self.assertEqual(members[MACHINE][3:], [self_names[1], self_names[0], *self_names[2:]])
+        self.assertEqual(members["🎯Direct"], ["Proxies", "DIRECT"])
         self.assertEqual(members[MACHINE + "-自动"], self_names)
         self.assertEqual(members[MACHINE + "-TCP 自动"], self_names[1:-1])
         self.assertEqual(members[MACHINE + "-QUIC 自动"], [self_names[0], self_names[-1]])
         for service in convert.AI_SERVICES:
-            self.assertEqual(members["AI · " + service], ["AI"] + members["AI"] + self_names)
+            self.assertEqual(members["AI · " + service], ["Proxies", "AI"] + members["AI"][1:] + self_names)
         for group in ("🇺🇸 美国", "🌍 其他地区"):
             self.assertTrue(set(members[group]).isdisjoint(self_names))
 
@@ -128,6 +131,10 @@ class DedicatedTests(unittest.TestCase):
         for client in both:
             self.assertEqual(client["proxies"], self.proxies + self.source["proxies"])
             self.assertEqual({g["name"]: g["proxies"] for g in client["proxy-groups"]}, members)
+            defaults = {g["name"]: g.get("default-selected") for g in client["proxy-groups"]}
+            self.assertEqual(defaults["🎯Direct"], "DIRECT")
+            self.assertEqual(defaults["AI"], MACHINE)
+            self.assertEqual(defaults["AI · Claude"], "AI")
             providers = client["rule-providers"]
             self.assertEqual(len(providers), 38)
             self.assertNotIn("provider_4", providers)
@@ -155,17 +162,21 @@ class DedicatedTests(unittest.TestCase):
                 expected = {group["name"]: group["members"] for group in groups}
                 first = ["Proxies", "AI"] + (services if dedicated else []) + apps + ["🎯Direct", "✈️Final"]
                 self.assertEqual(list(expected)[:len(first)], first)
-                self.assertEqual(expected["🎯Direct"], ["DIRECT", "Proxies"])
+                self.assertEqual(expected["🎯Direct"], ["Proxies", "DIRECT"])
                 for name in apps + ["✈️Final"]:
                     self.assertEqual(expected[name], ["Proxies", "🎯Direct", convert.SELF_GROUP] + regions + machines)
                 if dedicated:
                     self.assertEqual(expected["Proxies"], regions + [convert.SELF_GROUP] + machines)
-                    self.assertEqual(expected["AI"], machines + [convert.SELF_GROUP, "Proxies", "🎯Direct"] + regions)
+                    self.assertEqual(expected["AI"], ["Proxies"] + machines + [convert.SELF_GROUP, "🎯Direct"] + regions)
                 else:
                     self.assertEqual(expected["Proxies"], [convert.SELF_GROUP] + regions + machines)
-                    self.assertEqual(expected["AI"], [convert.SELF_GROUP, "Proxies", "🎯Direct"] + regions + machines)
+                    self.assertEqual(expected["AI"], ["Proxies", convert.SELF_GROUP, "🎯Direct"] + regions + machines)
                 for members in expected.values():
                     self.assertEqual(len(members), len(set(members)))
+                    if "Proxies" in members:
+                        self.assertEqual(members[0], "Proxies")
+                self.assertEqual(expected[machines[1]], [machines[1] + "-自动"] +
+                                 ([machines[1] + "-TCP 自动"] if dedicated else []) + [more["name"]])
                 router = preview(self.source, private) if dedicated else preview(combined)
                 js = js_preview(combined, {"aiDedicated": dedicated})
                 for client in (router, js):
@@ -180,8 +191,11 @@ class DedicatedTests(unittest.TestCase):
         expected = {g["name"]: g["members"] for g in groups}
         self.assertEqual(list(expected), list(before))
         for k, old in before.items():
-            selected = prefs.get(k, old[0])
-            self.assertEqual(expected[k], [selected] + [m for m in old if m != selected])
+            if k in prefs:
+                self.assertEqual(expected[k], ["Proxies", prefs[k]] +
+                                 [m for m in old if m not in ("Proxies", prefs[k])])
+            else:
+                self.assertEqual(expected[k], old)
         settings = {"aiDedicated": True, "aiPreferences": prefs, "privateProxies": self.proxies}
         cfg = dict(self.source, **{"myrules-ai-dedicated": True, "myrules-ai-preferences": prefs,
                                   "myrules-private-proxies": self.proxies})
@@ -189,16 +203,37 @@ class DedicatedTests(unittest.TestCase):
                        preview(self.source, {"proxies": self.proxies}, prefs)):
             self.assertEqual({g["name"]: g["proxies"] for g in client["proxy-groups"]}, expected)
             self.assertFalse(any(key.startswith("myrules-") for key in client))
+            for g in client["proxy-groups"]:
+                if g["name"] in prefs:
+                    self.assertEqual(g["default-selected"], prefs[g["name"]])
         renamed = {"proxies": [dict(self.source["proxies"][0], name="HK 01")]}
         for client in (js_preview(renamed, settings), preview(renamed, {"proxies": self.proxies}, prefs)):
             refreshed = {g["name"]: g["proxies"] for g in client["proxy-groups"]}
             self.assertNotIn("🇺🇸 美国", refreshed)
-            self.assertEqual(refreshed["AI"][0], MACHINE)
-            self.assertEqual(refreshed["AI · Claude"][0], self.proxies[2]["name"])
+            self.assertEqual(refreshed["AI"][:2], ["Proxies", MACHINE])
+            self.assertEqual(refreshed["AI · Claude"][:2], ["Proxies", self.proxies[2]["name"]])
             self.assertEqual(len(client["rule-providers"]), 38)
         for bad in ({"YouTube": "Proxies"}, {"AI": "AI"}, {"AI · Claude": "missing"}):
             with self.assertRaises(ValueError):
                 convert.build_policy_groups(self.nodes, ai_dedicated=True, ai_preferences=bad)
+
+    def test_explicit_proxies_preference_is_not_duplicated(self):
+        prefs = {"AI": "Proxies", "AI · Claude": "Proxies"}
+        groups = convert.build_policy_groups(self.nodes, ai_dedicated=True, ai_preferences=prefs)[0]
+        import yaml
+        for client in (yaml.safe_load(convert.to_clash(self.nodes, groups, [])),
+                       js_preview(self.source, {"aiDedicated": True, "aiPreferences": prefs,
+                                                "privateProxies": self.proxies}),
+                       preview(self.source, {"proxies": self.proxies}, prefs)):
+            for g in client["proxy-groups"]:
+                members = g["proxies"]
+                if "Proxies" in members:
+                    self.assertEqual(members[0], "Proxies")
+                    self.assertEqual(members.count("Proxies"), 1)
+                if g["name"] in prefs:
+                    self.assertEqual(g.get("default-selected", members[0]), "Proxies")
+                elif g["name"] == "🎯Direct":
+                    self.assertEqual(g["default-selected"], "DIRECT")
 
     def test_private_bundle_refresh(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -218,7 +253,7 @@ class DedicatedTests(unittest.TestCase):
             self.assertNotIn("🇺🇸 美国", groups)
             self.assertEqual(groups["Proxies"][0], "🇭🇰 香港")
             self.assertEqual(groups["Netflix"][-1], MACHINE)
-            self.assertEqual(groups["AI · Claude"][0], self.proxies[2]["name"])
+            self.assertEqual(groups["AI · Claude"][:2], ["Proxies", self.proxies[2]["name"]])
             self.assertEqual(first["rules"], second["rules"])
             for bad in ([], [{"name": "剩余流量"}], [dict(self.proxies[0], server="192.0.2.5")]):
                 with self.assertRaises(ValueError):
@@ -269,5 +304,5 @@ class DedicatedTests(unittest.TestCase):
             out = target.read_text()
             self.assertIn("AI_OpenAI.list,AI · OpenAI", out)
             self.assertNotIn("nexitallyy_Extra_AI", out)
-            self.assertIn("AI = select, " + MACHINE, out)
+            self.assertIn("AI = select, Proxies, " + MACHINE, out)
             self.assertIn("tuic-v5,", out)

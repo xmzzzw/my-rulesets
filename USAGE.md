@@ -2,7 +2,9 @@
 
 ## 机器直选与订阅更新
 
-保留原有策略组、所有应用及成员顺序。Proxies、普通应用、普通模式的 AI 和 ✈️Final 在已有选项末尾追加每台 VPS。AI 专用模式保留原有七组和独立协议入口。机器组中的切换会影响所有跟随者，要单独固定某个 AI 服务时，直接在对应子组选择真实协议节点。使用本地 `--ai-preferences`、JS `myrules-ai-preferences` 或 OpenClash `myrules-ai-preferences.json` 设置特定组的初始选择。未指定的组保留原默认项。
+策略组的名称、数量和排列不变。所有原本含有 `Proxies` 的选择器都将它移到首位，包括普通模式的 `AI`、专用模式的 `AI` 和七个子组，以及 `🎯Direct`。其他组不新增 `Proxies`。指定的 AI 偏好紧随 `Proxies`，其余选项保持相对顺序。每台 VPS 先列全自动、TCP 自动、QUIC 自动（仅显示已有项），再按原顺序列固定协议。AI 专用模式中，首个 Trojan 仍排在固定协议最前。
+
+Mihomo 用 `default-selected`、sing-box 用 `default` 单独指定初始选择。`🎯Direct` 默认直连，AI 专用模式默认选择首台机器，七个子组跟随 `AI`。已保存的选择可能优先生效。Surge 没有缓存时按首项选择，部署时须恢复原选择，先确认 `🎯Direct → DIRECT`，再核对 AI 和各台 VPS 的实际出口。
 
 - [Surge Mac 安全刷新](SURGE_REFRESH.md)提供原生动态引用和本机校验后重新生成两种方式。使用本地地址文件可避免把订阅 URL 写进命令历史。
 - [扩展客户端](CLIENTS.md)覆盖 Stash、Stash 覆写、Loon、Shadowrocket、Quantumult X 和 sing-box，列明各自的刷新边界。
@@ -106,7 +108,9 @@ python3 tools/convert.py --input <文件或URL> --format clash
 
 ### 按服务选择
 
-在 Surge / Mihomo 生成器加 `--ai-dedicated`，在 [JS 或 OpenClash](OVERWRITE.md) 按说明开启本地选项。客户端初次加载后，先检查 `Proxies` 仍选择原机场地区，再检查 `AI` 指向目标机器。
+在 Surge / Mihomo 生成器加 `--ai-dedicated`，在 [JS 或 OpenClash](OVERWRITE.md) 按说明开启本地选项。部署前记录各组的选中项，导入或刷新后先核验 `🎯Direct → DIRECT` 和 `Proxies` 选中的机场地区，再恢复 `AI`、七个子组和机器的实际选择。
+
+本地偏好可用生成器的 `--ai-preferences`、JS 的 `myrules-ai-preferences` 或 OpenClash 的 `myrules-ai-preferences.json` 设置。偏好为 `Proxies` 时只显示一次。[示例和生效条件](SELF_HOSTED.md#11-可选的本地-ai-偏好)。
 
 - 同时修改全部服务时切换 `AI`。仍选择 `AI` 的子组跟随变更。
 - 单独切换 Claude 时，给 `AI · Claude` 选择机场地区或某个真实协议。恢复跟随只需重新选择 `AI`。
@@ -120,10 +124,11 @@ python3 tools/convert.py --input <文件或URL> --format clash
 
 ```text
 AI
-├─ 🏠 自建节点
 ├─ Proxies
+├─ 🏠 自建节点
 ├─ 🎯Direct
-└─ 国家组...
+├─ 国家组...
+└─ 🖥 各台机器...
 ```
 
 如果希望 AI 固定公网 IP，建议：

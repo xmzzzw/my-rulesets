@@ -2,7 +2,9 @@
 
 ## 机器直选与订阅更新
 
-保留原有策略组、所有应用及成员顺序。Proxies、普通应用、普通模式的 AI 和 ✈️Final 在已有选项末尾追加每台 VPS。AI 专用模式保留原有七组和独立协议入口。机器组中的切换会影响所有跟随者，要单独固定某个 AI 服务时，直接在对应子组选择真实协议节点。使用本地 `--ai-preferences`、JS `myrules-ai-preferences` 或 OpenClash `myrules-ai-preferences.json` 设置特定组的初始选择。未指定的组保留原默认项。
+策略组的名称、数量和排列不变。所有原本含有 `Proxies` 的选择器都将它移到首位，包括普通模式的 `AI`、专用模式的 `AI` 和七个子组，以及 `🎯Direct`。其他组不新增 `Proxies`。指定的 AI 偏好紧随 `Proxies`，其余选项保持相对顺序。每台 VPS 先列全自动、TCP 自动、QUIC 自动（仅显示已有项），再按原顺序列固定协议。AI 专用模式中，首个 Trojan 仍排在固定协议最前。
+
+Mihomo 用 `default-selected`、sing-box 用 `default` 单独指定初始选择。`🎯Direct` 默认直连，AI 专用模式默认选择首台机器，七个子组跟随 `AI`。已保存的选择可能优先生效。Surge 没有缓存时按首项选择，部署时须恢复原选择，先确认 `🎯Direct → DIRECT`，再核对 AI 和各台 VPS 的实际出口。
 
 - [Surge Mac 安全刷新](SURGE_REFRESH.md)提供原生动态引用和本机校验后重新生成两种方式。使用本地地址文件可避免把订阅 URL 写进命令历史。
 - [扩展客户端](CLIENTS.md)覆盖 Stash、Stash 覆写、Loon、Shadowrocket、Quantumult X 和 sing-box，列明各自的刷新边界。
@@ -17,7 +19,7 @@
 
 ## AI 专用模式
 
-需要固定 AI 出口时，启用[独立服务分流](USAGE.md#7-ai-策略)。默认路径为 `AI · OpenAI → AI → 🖥 DMIT · LAX-01 → Trojan`，示例中的机器取输入里排在最前的自建机器。可为单项服务指定另一种协议或机场地区。普通流量默认留在机场。
+启用[独立服务分流](USAGE.md#7-ai-策略)后，普通流量默认留在机场。以首台机器为 DMIT 为例，选择 `AI · OpenAI → AI → 🖥 DMIT · LAX-01 → Trojan` 即可固定协议。切换机器组内的协议会影响所有跟随者。若只想固定一项服务，可以在它的子组直接选真实节点，也可设置[本地 AI 偏好](SELF_HOSTED.md#11-可选的本地-ai-偏好)。
 
 | 配置入口 | 启用方式 |
 |---|---|
@@ -119,7 +121,7 @@ https://raw.githubusercontent.com/xmzzzw/my-rulesets/main/openclash_overwrite.sh
 - 国家与自建节点严格隔离
 - 多 Provider、多机器、多协议 Self-hosted V2
 - 顶层自建自动组直接测试真实协议节点，不嵌套自动组
-- AI 策略优先提供 `🏠 自建节点`
+- AI 可跟随 `Proxies`、使用自建总组或指定某台 VPS，专用模式还可按服务固定协议
 - 国内 AI API（DeepSeek/智谱/Kimi/通义）继续强制直连
 - 默认 32 个规则集，AI 专用模式下 38 个
 - 公开仓库不保存任何真实凭据

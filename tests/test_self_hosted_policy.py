@@ -49,7 +49,7 @@ class SelfHostedPolicyTest(unittest.TestCase):
     def test_frontend_group_shape(self):
         groups, g, _, self_nodes = self.groups()
         self.assertEqual(g["Proxies"]["members"][0], "🏠 自建节点")
-        self.assertEqual(g["AI"]["members"][0], "🏠 自建节点")
+        self.assertEqual(g["AI"]["members"][:2], ["Proxies", "🏠 自建节点"])
         self.assertEqual(
             g["🏠 自建节点"]["members"],
             ["🏠 自建节点-自动", "🖥 DMIT · LAX-01", "🖥 DMIT · LAX-02", "🖥 Lisa · LAX-01"],

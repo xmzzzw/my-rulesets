@@ -378,7 +378,7 @@ def build_policy_groups(nodes, single_node_merge=True, ai_dedicated=False, ai_pr
                         tests[f"{machine['group_name']}-{transport} 自动"] = subset
                 default = next((n for n in nodes_in_machine if machine['tokens'][n] == 'trojan'),
                                nodes_in_machine[0])
-                members = [default] + list(tests) + [n for n in nodes_in_machine if n != default]
+                members = list(tests) + [default] + [n for n in nodes_in_machine if n != default]
             else:
                 members = list(tests) + nodes_in_machine
             groups.append({'name': machine['group_name'], 'type': 'select', 'members': members})
@@ -402,6 +402,13 @@ def build_policy_groups(nodes, single_node_merge=True, ai_dedicated=False, ai_pr
     if any(g['name'] in names_seen for g in groups):
         raise ValueError('Node name collides with a policy group')
     apply_ai_preferences(groups, ai_preferences)
+    # Keep the intended selection separate from menu order where supported.
+    # Do this after preferences, without introducing any new policy references.
+    for group in groups:
+        options = group['members']
+        if group['type'] == 'select' and 'Proxies' in options and options[0] != 'Proxies':
+            group['default-selected'] = options[0]
+            group['members'] = ['Proxies'] + [m for m in options if m != 'Proxies']
     return groups, by_country, self_hosted_nodes
 
 
@@ -737,6 +744,8 @@ def to_clash(nodes, groups, _rules):
 
     for item in groups:
         group = {'name': item['name'], 'type': item['type'], 'proxies': item['members']}
+        if 'default-selected' in item:
+            group['default-selected'] = item['default-selected']
         if item['type'] == 'url-test':
             group.update({
                 'url': item.get('url', TEST_URL),
