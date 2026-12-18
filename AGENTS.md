@@ -1,5 +1,13 @@
 # AGENTS.md — my-rulesets Agent 操作手册
 
+## 机器直选与订阅更新
+
+保留原有策略组、所有应用及成员顺序。Proxies、普通应用、普通模式的 AI 和 ✈️Final 在已有选项末尾追加每台 VPS。AI 专用模式保留原有七组和独立协议入口。机器组中的切换会影响所有跟随者，要单独固定某个 AI 服务时，直接在对应子组选择真实协议节点。使用本地 `--ai-preferences`、JS `myrules-ai-preferences` 或 OpenClash `myrules-ai-preferences.json` 设置特定组的初始选择。未指定的组保留原默认项。
+
+- [Surge Mac 安全刷新](SURGE_REFRESH.md)提供原生动态引用和本机校验后重新生成两种方式。使用本地地址文件可避免把订阅 URL 写进命令历史。
+- [扩展客户端](CLIENTS.md)覆盖 Stash、Stash 覆写、Loon、Shadowrocket、Quantumult X 和 sing-box，列明各自的刷新边界。
+- [覆写部署](OVERWRITE.md)说明如何保留机场源、注入本机私有节点并验证订阅更新。
+
 > 本文件给 Codex / Claude Code / Cursor / 其他自动化 Agent 使用。  
 > GitHub `xmzzzw/my-rulesets` 是策略规格的 source of truth。
 
@@ -183,7 +191,7 @@ tests/
 
 ```text
 Proxies
-→ 20 个应用组（AI 第一）
+→ 19 个基础应用组（AI 第一）
 → 🎯Direct
 → ✈️Final
 → Self-hosted V2 组

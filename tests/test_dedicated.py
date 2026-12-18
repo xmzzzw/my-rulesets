@@ -38,11 +38,13 @@ def run(args, **kwargs):
     return subprocess.run(args, cwd=ROOT, text=True, capture_output=True, **kwargs)
 
 
-def preview(airport, private=None):
+def preview(airport, private=None, preferences=None):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         source, output = work / "input.yaml", work / "new.yaml"
-        source.write_text(json.dumps(airport, ensure_ascii=False))
+        source.write_text(airport if isinstance(airport, str) else json.dumps(airport, ensure_ascii=False))
+        if preferences is not None:
+            (work / "myrules-ai-preferences.json").write_text(json.dumps(preferences, ensure_ascii=False))
         if private is not None:
             (work / "myrules-ai.enabled").touch()
             (work / "myrules-proxies.yaml").write_text(json.dumps(private, ensure_ascii=False))
@@ -58,6 +60,19 @@ def preview(airport, private=None):
                       "puts JSON.generate(YAML.safe_load(File.read(ARGV[0]), aliases: true))", output],
                      check=True)
         return json.loads(parsed.stdout)
+
+
+def js_preview(source, settings=None, script_path="overwrite_script.js"):
+    script = """
+      const fs = require('fs');
+      const main = require('vm').runInNewContext(fs.readFileSync(process.argv[1], 'utf8') + '; main');
+      const [source, settings] = JSON.parse(fs.readFileSync(0, 'utf8'));
+      process.stdout.write(JSON.stringify(main(source, settings)));
+    """
+    result = run(["node", "-e", script, script_path], input=json.dumps([source, settings]))
+    if result.returncode:
+        raise ValueError("JS override failed")
+    return json.loads(result.stdout)
 
 
 class DedicatedTests(unittest.TestCase):
@@ -107,14 +122,7 @@ class DedicatedTests(unittest.TestCase):
             self.assertTrue(set(members[group]).isdisjoint(self_names))
 
         router = preview(self.source, {"proxies": self.proxies})
-        script = """
-          const fs = require('fs');
-          const main = require('vm').runInNewContext(fs.readFileSync('overwrite_script.js','utf8') + '; main');
-          const cfg = JSON.parse(fs.readFileSync(0, 'utf8'));
-          console.log(JSON.stringify(main(cfg, {aiDedicated:true})));
-        """
-        js = run(["node", "-e", script], input=json.dumps({"proxies": router["proxies"]}), check=True)
-        both = [router, json.loads(js.stdout)]
+        both = [router, js_preview({"proxies": router["proxies"]}, {"aiDedicated": True})]
         self.assertEqual(both[0]["rules"], both[1]["rules"])
         self.assertEqual(both[0]["proxy-groups"], both[1]["proxy-groups"])
         for client in both:
@@ -131,6 +139,105 @@ class DedicatedTests(unittest.TestCase):
         self.assertEqual(router["dns"]["direct-nameserver"][0], "119.29.29.29")
         # Applying the same private overlay twice must not duplicate nodes.
         self.assertEqual(preview(router, {"proxies": self.proxies})["proxies"], router["proxies"])
+
+    def test_machine_shortcuts_append_only(self):
+        apps = ("Netflix HBO DisneyPlus YouTube Bahamut Bilibili MyTVSuper Telegram Crypto "
+                "Steam Epic Xbox PlayStation Microsoft Scholar Apple Google Tiktok").split()
+        services = ["AI · " + svc for svc in convert.AI_SERVICES]
+        machines = [MACHINE, "🖥 Lisa · TYO-01"]
+        regions = ["🇺🇸 美国", "🌍 其他地区"]
+        more = dict(self.proxies[1], name="Lisa | TYO-01 | Trojan")
+        private = {"proxies": self.proxies + [more]}
+        combined = {"proxies": private["proxies"] + self.source["proxies"]}
+        for dedicated in (False, True):
+            with self.subTest(dedicated=dedicated):
+                groups = convert.build_policy_groups(combined["proxies"], ai_dedicated=dedicated)[0]
+                expected = {group["name"]: group["members"] for group in groups}
+                first = ["Proxies", "AI"] + (services if dedicated else []) + apps + ["🎯Direct", "✈️Final"]
+                self.assertEqual(list(expected)[:len(first)], first)
+                self.assertEqual(expected["🎯Direct"], ["DIRECT", "Proxies"])
+                for name in apps + ["✈️Final"]:
+                    self.assertEqual(expected[name], ["Proxies", "🎯Direct", convert.SELF_GROUP] + regions + machines)
+                if dedicated:
+                    self.assertEqual(expected["Proxies"], regions + [convert.SELF_GROUP] + machines)
+                    self.assertEqual(expected["AI"], machines + [convert.SELF_GROUP, "Proxies", "🎯Direct"] + regions)
+                else:
+                    self.assertEqual(expected["Proxies"], [convert.SELF_GROUP] + regions + machines)
+                    self.assertEqual(expected["AI"], [convert.SELF_GROUP, "Proxies", "🎯Direct"] + regions + machines)
+                for members in expected.values():
+                    self.assertEqual(len(members), len(set(members)))
+                router = preview(self.source, private) if dedicated else preview(combined)
+                js = js_preview(combined, {"aiDedicated": dedicated})
+                for client in (router, js):
+                    self.assertEqual([(g["name"], g["proxies"]) for g in client["proxy-groups"]],
+                                     list(expected.items()))
+
+    def test_local_preferences_and_stale_choice_on_refresh(self):
+        original = convert.build_policy_groups(self.nodes, ai_dedicated=True)[0]
+        before = {g["name"]: g["members"] for g in original}
+        prefs = {"AI": "🇺🇸 美国", "AI · Claude": self.proxies[2]["name"]}
+        groups = convert.build_policy_groups(self.nodes, ai_dedicated=True, ai_preferences=prefs)[0]
+        expected = {g["name"]: g["members"] for g in groups}
+        self.assertEqual(list(expected), list(before))
+        for k, old in before.items():
+            selected = prefs.get(k, old[0])
+            self.assertEqual(expected[k], [selected] + [m for m in old if m != selected])
+        settings = {"aiDedicated": True, "aiPreferences": prefs, "privateProxies": self.proxies}
+        cfg = dict(self.source, **{"myrules-ai-dedicated": True, "myrules-ai-preferences": prefs,
+                                  "myrules-private-proxies": self.proxies})
+        for client in (js_preview(self.source, settings), js_preview(cfg),
+                       preview(self.source, {"proxies": self.proxies}, prefs)):
+            self.assertEqual({g["name"]: g["proxies"] for g in client["proxy-groups"]}, expected)
+            self.assertFalse(any(key.startswith("myrules-") for key in client))
+        renamed = {"proxies": [dict(self.source["proxies"][0], name="HK 01")]}
+        for client in (js_preview(renamed, settings), preview(renamed, {"proxies": self.proxies}, prefs)):
+            refreshed = {g["name"]: g["proxies"] for g in client["proxy-groups"]}
+            self.assertNotIn("🇺🇸 美国", refreshed)
+            self.assertEqual(refreshed["AI"][0], MACHINE)
+            self.assertEqual(refreshed["AI · Claude"][0], self.proxies[2]["name"])
+            self.assertEqual(len(client["rule-providers"]), 38)
+        for bad in ({"YouTube": "Proxies"}, {"AI": "AI"}, {"AI · Claude": "missing"}):
+            with self.assertRaises(ValueError):
+                convert.build_policy_groups(self.nodes, ai_dedicated=True, ai_preferences=bad)
+
+    def test_private_bundle_refresh(self):
+        with tempfile.TemporaryDirectory() as directory:
+            private, output, prefs = [Path(directory, f) for f in ("private.json", "local.js", "prefs.json")]
+            data = {"proxies": self.proxies}
+            private.write_text(json.dumps(data))
+            prefs.write_text(json.dumps({"AI · Claude": self.proxies[2]["name"]}))
+            cli = [sys.executable, "tools/bundle_overwrite.py", "--private-proxies", private,
+                   "--ai-preferences", prefs, "--output", output]
+            run(cli, check=True)
+            self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+            first = js_preview(self.source, "airport", output)
+            self.assertEqual(first["proxies"], self.proxies + self.source["proxies"])
+            self.assertEqual(js_preview(first, "airport", output), first)
+            second = js_preview({"proxies": [{"name": "HK 01"}, {"name": "HK 02"}]}, "airport", output)
+            groups = {g["name"]: g["proxies"] for g in second["proxy-groups"]}
+            self.assertNotIn("🇺🇸 美国", groups)
+            self.assertEqual(groups["Proxies"][0], "🇭🇰 香港")
+            self.assertEqual(groups["Netflix"][-1], MACHINE)
+            self.assertEqual(groups["AI · Claude"][0], self.proxies[2]["name"])
+            self.assertEqual(first["rules"], second["rules"])
+            for bad in ([], [{"name": "剩余流量"}], [dict(self.proxies[0], server="192.0.2.5")]):
+                with self.assertRaises(ValueError):
+                    js_preview({"proxies": bad}, "airport", output)
+            original = output.read_bytes()
+            private.write_text('{"proxies":[{"name":"CANARY"}]}')
+            failed = run(cli)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertNotIn("CANARY", failed.stdout + failed.stderr)
+            self.assertEqual(output.read_bytes(), original)
+
+    def test_openclash_bare_controller_and_missing_regions(self):
+        raw = "external-controller: :9090\nproxies: " + json.dumps(self.source["proxies"], ensure_ascii=False) + "\n"
+        cfg = preview(raw, {"proxies": self.proxies})
+        self.assertEqual(cfg["external-controller"], ":9090")
+        self.assertEqual(cfg["proxy-groups"][0]["proxies"][0], "🇺🇸 美国")
+        for cfg in (preview({"proxies": []}, {"proxies": self.proxies}),
+                    js_preview({"proxies": self.proxies}, {"aiDedicated": True})):
+            self.assertEqual(cfg["proxy-groups"][0]["proxies"], ["REJECT", convert.SELF_GROUP, MACHINE])
 
     def test_legacy_preview_and_invalid_inputs(self):
         old = preview(self.source)

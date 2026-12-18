@@ -91,11 +91,35 @@ RPS=$(printf '%s' "$RPS" | sed "s|REPL_AI|${AI_RPS}|; s|REPL_RB|${RULE_BASE}|g; 
 # cross the shell boundary. The OpenClash helper will read the private file
 # itself when it replays the recorded calls against the runtime copy.
 build_myrules_groups() {
-  ruby -ryaml -E UTF-8 - "$CONFIG_FILE" "$PRIVATE_PROXIES" "$TEST_URL" "$AI_SERVICES" 2>/dev/null <<'RUBY'
-config_file, private_file, test_url, services = ARGV
+  ruby -ryaml -E UTF-8 - "$CONFIG_FILE" "$PRIVATE_PROXIES" "$TEST_URL" "$AI_SERVICES" "$CUSTOM_DIR/myrules-ai-preferences.json" 2>/dev/null <<'RUBY'
+config_file, private_file, test_url, services, preferences_path = ARGV
 dedicated = !private_file.empty?
 def load_nodes(file)
-  YAML.safe_load(File.read(file), aliases: true).fetch("proxies", [])
+  text = File.read(file)
+  begin
+    YAML.safe_load(text, aliases: true).fetch("proxies", [])
+  rescue Psych::DisallowedClass
+    # A subscription can contain an unrelated timestamp or custom YAML tag.
+    # Isolate only the proxies subtree without instantiating arbitrary classes.
+    stream = YAML.parse_stream(text)
+    raise unless stream.children.size == 1
+    root = stream.children.first.root
+    raise unless root.is_a?(Psych::Nodes::Mapping)
+    pairs = root.children.each_slice(2).select { |key, _| key.is_a?(Psych::Nodes::Scalar) && key.value == "proxies" }
+    raise unless pairs.size == 1
+    root.children.replace(pairs.first)
+    YAML.safe_load(stream.to_yaml, aliases: true).fetch("proxies")
+  end
+end
+preferences_skipped = false
+begin
+  preferences = File.exist?(preferences_path) ? YAML.safe_load(File.read(preferences_path)) : {}
+  raise unless preferences.is_a?(Hash)
+rescue StandardError
+  # OpenClash may continue with the vanilla subscription after a hook error.
+  # A stale optional preference must not discard the entire rules overlay.
+  preferences_skipped = true
+  preferences = {}
 end
 source = load_nodes(config_file)
 private_nodes = dedicated ? load_nodes(private_file) : []
@@ -168,7 +192,7 @@ seen = {}
   name = node.fetch("name")
   # OpenClash evaluates recorded Ruby literals. Reject multiline names,
   # interpolation and command delimiters before passing the literal to it.
-  raise unless name.is_a?(String) && !name.empty? && !name.match?(/[[:cntrl:]`]|#[{@$]/)
+  raise unless name.is_a?(String) && !name.strip.empty? && !name.match?(/[[:cntrl:]`]|#[{@$]/)
   if seen.key?(name)
     raise unless seen[name] == node
     next
@@ -207,9 +231,10 @@ auto_group = lambda do |name, members|
 end
 routes = self_ref + region_names
 routes = (region_names.empty? ? ["REJECT"] : region_names) + self_ref if dedicated
-select_group.call("Proxies", routes)
-app_choices = ["Proxies", "🎯Direct"] + self_ref + region_names
+select_group.call("Proxies", routes + machines.keys)
+app_choices = ["Proxies", "🎯Direct"] + self_ref + region_names + machines.keys
 ai_choices = (dedicated ? machines.keys : []) + self_ref + ["Proxies", "🎯Direct"] + region_names
+ai_choices += machines.keys unless dedicated
 select_group.call("AI", ai_choices)
 if dedicated
   services.split.each { |svc| select_group.call("AI · #{svc}", ["AI"] + ai_choices + self_nodes) }
@@ -242,14 +267,31 @@ region_names.each do |country|
   select_group.call(country, ["#{country}-自动"] + regions[country])
   auto_group.call("#{country}-自动", regions[country])
 end
+raise if groups.any? { |g| seen.key?(g["name"]) }
+allowed = ["AI"] + services.split.map { |service| "AI · #{service}" }
+preferences.each do |name, member|
+  group = groups.find { |g| g["name"] == name }
+  unless allowed.include?(name) && group && group["proxies"].include?(member)
+    preferences_skipped = true
+    next
+  end
+  group["proxies"] = [member] + (group["proxies"] - [member])
+end
+print "PREF_SKIPPED:" if preferences_skipped
 puts groups.inspect
 RUBY
 }
 
 if ! GROUPS_RB=$(build_myrules_groups); then
-  LOG_TIP "MyRules ERROR: invalid private nodes, duplicate names or YAML input."
+  LOG_TIP "MyRules ERROR: invalid proxies, duplicate names or YAML input."
   exit 1
 fi
+case "$GROUPS_RB" in
+  PREF_SKIPPED:*)
+    GROUPS_RB=${GROUPS_RB#PREF_SKIPPED:}
+    LOG_TIP "MyRules WARNING: invalid or unavailable AI preference skipped; standard choices retained."
+    ;;
+esac
 
 if [ -n "$PRIVATE_PROXIES" ]; then
   ruby_arr_head_add_file "$CONFIG_FILE" "['proxies']" "$PRIVATE_PROXIES" "['proxies']"
