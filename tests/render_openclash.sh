@@ -28,7 +28,13 @@ sed '/^\. \//d' "$script" >> "$work/preview.sh"
 sh "$work/preview.sh" "$1"
 ruby -ryaml -E UTF-8 - "$1" "$2" "$MYRULES_CALLS" <<'RUBY'
 def read_yaml(path)
-  YAML.safe_load(File.read(path), aliases: true)
+  raw = File.read(path)
+  # Some valid Mihomo subscriptions use a bare :port. Treat only that scalar
+  # as text in the replay copy. Never enable global Symbol deserialization.
+  raw = raw.sub(/^external-controller:[ \t]*(:\d+)([ \t]*(?:#.*)?)\r?$/) do
+    "external-controller: \"#{$1}\"#{$2}"
+  end
+  YAML.safe_load(raw, aliases: true)
 end
 begin
   source, target, calls = ARGV

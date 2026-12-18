@@ -19,6 +19,7 @@ Protocol 必须为支持的协议标签。自建节点不会进入国家分组�
 """
 
 import argparse
+import json
 import os
 import re
 import tempfile
@@ -156,10 +157,10 @@ def detect_node_protocols(lines):
     return dict(protos)
 
 
-def read_input(path_or_url):
+def read_input(path_or_url, user_agent='ClashForWindows/0.20.39'):
     if path_or_url.startswith(('http://', 'https://')):
         import urllib.request
-        req = urllib.request.Request(path_or_url, headers={'User-Agent': 'ClashForWindows/0.20.39'})
+        req = urllib.request.Request(path_or_url, headers={'User-Agent': user_agent})
         try:
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             with opener.open(req, timeout=30) as response:
@@ -196,7 +197,74 @@ def is_surge_conf(content):
     return '[proxy]' in content.lower() and bool(parse_proxies(content))
 
 
-def build_policy_groups(nodes, single_node_merge=True, ai_dedicated=False):
+def subscription_url(value):
+    """Accept a single remote include only. @file keeps the URL out of argv."""
+    from urllib.parse import urlsplit
+
+    if value.startswith('@'):
+        with open(value[1:], encoding='utf-8') as handle:
+            value = handle.read().strip()
+    if (not value.startswith(('https://', 'http://')) or
+            re.search(r'[\s\x00-\x1f\x7f,"#\\]', value)):
+        raise ValueError('Expected a single HTTP(S) profile URL')
+    parts = urlsplit(value)
+    if not parts.hostname or parts.port == 0:
+        raise ValueError('Invalid remote profile URL')
+    return value
+
+
+def subscription_proxies(content):
+    """Detached includes require a full profile with a usable [Proxy] section."""
+    in_proxy = False
+    sections = 0
+    proxies = []
+    for raw in content.lstrip('\ufeff').splitlines():
+        line = raw.strip()
+        if line.startswith('[') and line.endswith(']'):
+            in_proxy = line.lower() == '[proxy]'
+            sections += int(in_proxy)
+        elif in_proxy and line:
+            if line.lower().startswith('#!include'):
+                raise ValueError('Nested proxy include needs full regeneration')
+            if line.startswith(('#', ';', '//')) or re.fullmatch(r'DIRECT\s*=\s*direct', line, re.I):
+                continue
+            item = parse_proxies(line)
+            if len(item) != 1 or parse_self_hosted_name(item[0]['name']):
+                raise ValueError('Expected an airport proxy; keep private nodes local')
+            fields = line.split(',', 3)
+            if (len(fields) < 3 or not fields[1].strip() or not fields[2].strip().isdecimal()
+                    or not 0 < int(fields[2]) <= 65535 or '\ufffd' in line):
+                raise ValueError('Invalid subscription node')
+            proxies.extend(item)
+    if sections != 1 or not any(not PSEUDO_NODE_RE.search(n['name']) for n in proxies):
+        raise ValueError('Missing or empty Surge [Proxy] section')
+    return proxies
+
+
+def load_ai_preferences(path):
+    """Read a local selector -> member map. Fail before replacing any profile."""
+    with open(path, encoding='utf-8') as handle:
+        preferences = json.load(handle)
+    if not isinstance(preferences, dict):
+        raise ValueError('AI preferences must be an object')
+    return preferences
+
+
+def apply_ai_preferences(groups, preferences):
+    if preferences is None:
+        return
+    if not isinstance(preferences, dict):
+        raise ValueError('AI preferences must be an object')
+    valid = {'AI', *(f'AI · {service}' for service in AI_SERVICES)}
+    targets = {g['name']: g for g in groups if g['name'] in valid}
+    for name, member in preferences.items():
+        if name not in targets or member not in targets[name]['members']:
+            raise ValueError('Invalid AI selector or unavailable AI preference')
+        previous = targets[name]['members']
+        targets[name]['members'] = [member] + [m for m in previous if m != member]
+
+
+def build_policy_groups(nodes, single_node_merge=True, ai_dedicated=False, ai_preferences=None):
     """
     构建前端可见策略。
     返回 (groups, by_country, self_hosted_nodes)。
@@ -204,9 +272,14 @@ def build_policy_groups(nodes, single_node_merge=True, ai_dedicated=False):
     by_country = defaultdict(list)
     self_hosted_nodes = []
     machines = OrderedDict()
+    names_seen = set()
 
     for node in nodes:
         name = node['name']
+        if (not isinstance(name, str) or not name.strip() or re.search(r'[\x00-\x1f\x7f]', name)
+                or name in names_seen):
+            raise ValueError('Invalid or duplicate node name')
+        names_seen.add(name)
         if PSEUDO_NODE_RE.search(name):
             continue
 
@@ -250,7 +323,9 @@ def build_policy_groups(nodes, single_node_merge=True, ai_dedicated=False):
     if ai_dedicated:
         # Never route non-AI traffic through the VPS by default, even if the subscription is empty.
         route_groups = (countries or ['REJECT']) + self_ref
-    groups = [{'name': 'Proxies', 'type': 'select', 'members': route_groups}]
+    if not route_groups:
+        raise ValueError('No usable nodes')
+    groups = [{'name': 'Proxies', 'type': 'select', 'members': route_groups + machine_group_names}]
 
     app_groups = [
         'AI', 'Netflix', 'HBO', 'DisneyPlus', 'YouTube', 'Bahamut', 'Bilibili',
@@ -269,13 +344,13 @@ def build_policy_groups(nodes, single_node_merge=True, ai_dedicated=False):
             members = [SELF_GROUP, 'Proxies', '🎯Direct'] + countries
         else:
             members = ['Proxies', '🎯Direct'] + ([SELF_GROUP] if has_self else []) + countries
-        groups.append({'name': app, 'type': 'select', 'members': members})
+        groups.append({'name': app, 'type': 'select', 'members': members + machine_group_names})
 
     groups.append({'name': '🎯Direct', 'type': 'select', 'members': ['DIRECT', 'Proxies']})
     groups.append({
         'name': '✈️Final',
         'type': 'select',
-        'members': ['Proxies', '🎯Direct'] + ([SELF_GROUP] if has_self else []) + countries,
+        'members': ['Proxies', '🎯Direct'] + self_ref + countries + machine_group_names,
     })
 
     if has_self:
@@ -324,6 +399,9 @@ def build_policy_groups(nodes, single_node_merge=True, ai_dedicated=False):
             'tolerance': 100,
         })
 
+    if any(g['name'] in names_seen for g in groups):
+        raise ValueError('Node name collides with a policy group')
+    apply_ai_preferences(groups, ai_preferences)
     return groups, by_country, self_hosted_nodes
 
 
@@ -435,6 +513,55 @@ def to_surge(nodes, groups, rules):
     out += ['', '[Rule]']
     out.extend(rules)
     return '\n'.join(out)
+
+
+def surge_region_filters(regions):
+    """Follow detect_country's first-match order, including ambiguous labels."""
+    markers = [(emoji, f'{emoji} {cn}') for emoji, cn in EMOJI_MAP.items()]
+    markers.extend((rf'\b{code}\b', country) for code, country in COUNTRY_MAP.items())
+    markers.extend(CN_NAME_MAP.items())
+    other = '🌍 其他地区'
+    # Local [Proxy] lines are visible to include-all-proxies too.
+    identity = r'[A-Za-z0-9][A-Za-z0-9._-]*\s*\|\s*'
+    private = identity * 2 + '(?:' + '|'.join(sorted(SELF_PROTOCOL_LABELS)) + r')(?:\s|$)'
+    prefix = rf'(?i)^(?!.*(?:{PSEUDO_NODE_RE.pattern}))(?!{private})'
+    filters = {}
+    for region in regions:
+        # Merge adjacent positive/negative tests to keep Surge's lines short.
+        # A previously unrepresented region follows the existing Other group.
+        runs = []
+        for token, country in markers:
+            hit = (country if country in regions else other) == region
+            if not runs or runs[-1][0] != hit:
+                runs.append((hit, []))
+            runs[-1][1].append(token)
+        tail = '.*' if region == other else ''
+        for accepted, tokens in reversed(runs):
+            match = '.*(?:' + '|'.join(tokens) + ')'
+            if accepted:
+                tail = f'(?:{match}|{tail})' if tail else match
+            elif tail:
+                tail = f'(?!{match}){tail}'
+        if not tail:
+            raise ValueError('Unknown subscription region')
+        filters[region] = prefix + tail
+    return filters
+
+
+def to_surge_subscription(private_nodes, groups, rules, regions, url):
+    """Keep group names and order stable while updating the airport node lists."""
+    filters = surge_region_filters(regions)
+    dynamic = {}
+    for region, pattern in filters.items():
+        auto = f'{region}-自动'
+        options = ['include-all-proxies=true',
+                   'policy-regex-filter=' + json.dumps(pattern, ensure_ascii=False)]
+        dynamic[region] = [auto] + options
+        dynamic[auto] = options
+    linked = [dict(group, members=dynamic[group['name']]) if group['name'] in dynamic else group
+              for group in groups]
+    return to_surge(private_nodes, linked, rules).replace(
+        '[Proxy]\n', '[Proxy]\n#!include ' + subscription_url(url) + '\n', 1)
 
 
 def _surge_params(line):
@@ -670,13 +797,22 @@ def main():
     parser.add_argument('--no-merge-single', action='store_true')
     parser.add_argument('--ai-dedicated', action='store_true', help='仅 AI 默认走首台自建机器，按服务独立选择协议')
     parser.add_argument('--private-proxies', help='从本地 Surge 文件合并私有节点')
+    parser.add_argument('--ai-preferences', help='本地 JSON 文件，按 AI 策略组指定初始选项')
     parser.add_argument('--subscription-refresh', action='store_true')
     parser.add_argument('--output')
     parser.add_argument('--protocol')
     args = parser.parse_args()
 
-    content = read_input(args.input)
-    nodes = parse_proxies(content)
+    if args.subscription_refresh:
+        if args.format == 'clash':
+            raise ValueError('Subscription refresh requires Surge output')
+        source_url = subscription_url(args.input)
+        content = read_input(source_url, user_agent='Surge')
+        nodes = subscription_proxies(content)
+        args.format = 'surge'
+    else:
+        content = read_input(args.input)
+        nodes = parse_proxies(content)
     if not nodes:
         print('未识别到节点，请检查输入格式。')
         return 2
@@ -692,7 +828,9 @@ def main():
         raise ValueError('Duplicate node name')
 
     protos = detect_node_protocols([node['line'] for node in nodes])
-    groups, by_country, self_nodes = build_policy_groups(nodes, not args.no_merge_single, args.ai_dedicated)
+    preferences = load_ai_preferences(args.ai_preferences) if args.ai_preferences else None
+    groups, by_country, self_nodes = build_policy_groups(
+        nodes, not args.no_merge_single, args.ai_dedicated, ai_preferences=preferences)
 
     print(f'✅ 识别到 {len(nodes)} 个节点，协议分布: {protos}')
     if self_nodes:
@@ -710,15 +848,12 @@ def main():
         args.format = 'surge' if is_surge_conf(content) else 'clash'
 
     rules = build_rules(args.ai_dedicated)
-    output = to_clash(nodes, groups, rules) if args.format == 'clash' else to_surge(nodes, groups, rules)
-
-    if (
-        args.subscription_refresh
-        and args.input.startswith(('http://', 'https://'))
-        and args.format == 'surge'
-    ):
-        # Do not duplicate subscription nodes with a static snapshot.
-        output = to_surge(private_nodes, groups, rules).replace('[Proxy]\n', '[Proxy]\n#!include ' + args.input + '\n', 1)
+    if args.subscription_refresh:
+        output = to_surge_subscription(private_nodes, groups, rules, by_country, source_url)
+    elif args.format == 'clash':
+        output = to_clash(nodes, groups, rules)
+    else:
+        output = to_surge(nodes, groups, rules)
 
     if not args.output:
         args.output = auto_output_name(args, protos)

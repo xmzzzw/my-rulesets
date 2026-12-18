@@ -32,6 +32,8 @@
 
 自动组直接引用真实协议节点，不嵌套自动组。
 
+`Proxies`、普通应用、普通模式的 `AI` 和 `✈️Final` 在原有成员末尾依次增加每台机器。AI 专用模式下 `AI` 和各个 AI 子组已能直接选机器，不再追加重复项。组名、所有应用顺序、国家组和主规则优先级都沿用原配置。没有自建机器时不生成任何自建入口。详见[本地 AI 偏好](SELF_HOSTED.md#11-可选的本地-ai-偏好)。
+
 ## 3. FlClash
 
 配置 → 覆写 → 脚本模式，导入：
@@ -52,7 +54,26 @@ function main(config, profileName) { ... }
 
 脚本 profile 通常为本地文件；GitHub 更新不会自动替换本地脚本。
 
-JS 在本地覆写传入 `myrules-ai-dedicated: true` 即启用 AI 专用模式。脚本读取后移除该字段。程序化调用可用 `main(config, {aiDedicated: true})`。请在运行脚本前把私有节点与机场节点合并到 `proxies` 数组。
+### FlClash 与 Clash Verge Rev 共用的刷新方式
+
+保留机场的原始订阅，将脚本关联到每一份订阅。更新时让客户端每次对新下载的 `proxies` 执行覆写。只含远程 `proxy-providers` 而没有展开节点的配置需先解析出 `proxies`。只修改运行中的 YAML 会在下次更新时丢失。
+
+支持先合并本机字段的客户端可以传入以下字段，脚本运行后会将它们移除。
+
+- `myrules-ai-dedicated: true` 开启独立 AI 服务。
+- `myrules-private-proxies` 为本地 Mihomo 节点数组，合并到机场节点之前。已在 `proxies` 中提供自建节点时可以省略。
+- `myrules-ai-preferences` 为可选的本地 AI 选择映射。
+
+程序化调用可用 `main(config, {aiDedicated: true, privateProxies, aiPreferences})`。同名且字段相同的节点只保留一份，同名但内容不同会报错。
+
+若客户端仅提供一段本机 JS，可在本机生成包含私有节点的版本。输入为含 `proxies` 数组的 JSON 或 YAML，后者需要 PyYAML。可省略 `--ai-preferences`。将生成的 JS 作为本地脚本使用，手动更新脚本或私有节点后重新生成。
+
+```sh
+python3 tools/bundle_overwrite.py --private-proxies "$LOCAL_NODES" \
+  --ai-preferences "$LOCAL_PREFS" --output "$PRIVATE_DIR/myrules-local.js"
+```
+
+此版本自动开启 AI 专用模式。每次刷新使用新机场节点、本地私有节点及本地偏好重新生成分组。若机场没有可用节点则报错。输出以 0600 写入仓库外，内含真实凭据，不得上传、云同步或粘贴至公开问题。生成前检查目标端的脚本同步和备份设置。通过客户端的原始订阅执行更新，复核更新后的成员、规则数和保存的选择。不同前端处理脚本异常的方式可能不同，保留原配置和已验证的本机脚本供回退。
 
 ## 5. OpenClash
 
@@ -65,6 +86,8 @@ JS 在本地覆写传入 `myrules-ai-dedicated: true` 即启用 AI 专用模式�
 ### AI 专用模式与预检
 
 在 `/etc/openclash/custom/` 内保存两个本机文件。用 `myrules-proxies.yaml` 的顶层 `proxies` 数组保存私有 Mihomo 节点，权限设为 0600。开关 `myrules-ai.enabled` 以文件是否存在为准。先在受控副本检查，最后才在网关启用开关。
+
+可在同目录保存 `myrules-ai-preferences.json`。若其中某个 AI 目标消失，只跳过该项并输出不含节点信息的警告。私有节点或订阅结构不合法时脚本会返回错误。部分 OpenClash 版本仍可能继续使用原始订阅，因此须核验覆写后的实际配置和运行策略。
 
 ```sh
 # 参数为临时测试目录、原始订阅副本和一个尚不存在的新输出路径
@@ -89,17 +112,28 @@ MYRULES_CUSTOM_DIR="$PRIVATE_DIR" sh tests/render_openclash.sh "$INPUT" "$PREVIE
 
 ## 6. Surge
 
-规则集可以继续远程引用；完整策略建议由：
+仅需静态快照时可用本地节点文件生成。规则集仍然远程引用。
 
 ```bash
 python3 tools/convert.py --input <配置> --format surge
 ```
 
-生成。
+如需 Surge 原生动态引用，请将单个机场地址保存在仓库外的私有文本文件，使用以下方式生成。
+
+```sh
+python3 tools/convert.py --input "@$SOURCE_FILE" --format surge --subscription-refresh \
+  --private-proxies "$LOCAL_SURGE" --ai-dedicated --output "$NEW_PROFILE"
+```
+
+机场须提供含单一 `[Proxy]` 段的完整 Surge 配置。仅包含节点行的裸列表、嵌套引用及未识别的代理格式不适用于此路径。每份输出只通过 `#!include` 引入一次机场 Proxy 段，其余本地分流结构保留。输出中包含订阅地址和私有节点，须单独保管。配置同时引用私有节点与远程段时，需确认目标 Surge 版本支持远程引用和混合内容。见 [Surge 配置分段](https://manual.nssurge.com/profile/format.html)。
+
+已有地区组和对应测速组通过 [include-all-proxies 与 policy-regex-filter](https://manual.nssurge.com/policy-groups/policy-including.html) 动态筛选当前节点。改名、增加或删除同一地区的机场节点时，策略组不保留旧节点字面引用。自建节点和伪节点不参与机场测速。新增或删除整个地区、单节点地区达到建组阈值、更新私有节点时需重新生成。若已有“其他地区”组，新地区可在重新生成前进入该组。
+
+Mac 上如需每次更新都重新计算地区数量、校验候选配置、保留上一版，可使用[本机完整重建](SURGE_REFRESH.md)。
 
 ## 7. 其他客户端
 
-Loon / Shadowrocket / sing-box 等客户端的策略概念可以映射，但当前仓库没有与 Surge/Mihomo 同等级的独立 renderer。新增 renderer 时必须遵守 [SELF_HOSTED.md](SELF_HOSTED.md)：
+Stash（含本地覆写）、Loon、Shadowrocket、Quantumult X 和 sing-box 使用 [tools/clients.py](CLIENTS.md)。能力边界和刷新方式按各自格式处理。新客户端须遵守 [SELF_HOSTED.md](SELF_HOSTED.md) 的结构。
 
 ```text
 内部：Provider / Machine / Protocol

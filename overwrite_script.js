@@ -16,11 +16,19 @@
 // 顶层/机器自动组都直接测试真实协议节点，不嵌套自动组。
 // ============================================================
 function main(config, profileName) {
-  const nodes = config.proxies || [];
-  // Local profile flag, removed before handing the document to Mihomo.
+  // A local bundle passes its own settings again on every subscription refresh.
+  const local = profileName && typeof profileName === 'object' ? profileName : {};
   const dedicated = config['myrules-ai-dedicated'] === true ||
-    !!(profileName && profileName.aiDedicated === true);
-  delete config['myrules-ai-dedicated'];
+    local.aiDedicated === true;
+  const privateNodes = local.privateProxies !== undefined
+    ? local.privateProxies : config['myrules-private-proxies'];
+  const preferences = local.aiPreferences !== undefined
+    ? local.aiPreferences : config['myrules-ai-preferences'];
+  const incoming = config.proxies === undefined ? [] : config.proxies;
+  if (!Array.isArray(incoming) || (privateNodes !== undefined &&
+      (!Array.isArray(privateNodes) || !privateNodes.length))) {
+    throw new Error('Invalid subscription or private proxies');
+  }
   const services = ['OpenAI', 'Claude', 'Gemini', 'Grok', 'Perplexity', 'Coding', 'Other'];
   const transports = {
     TCP: ['trojan', 'anytls', 'vless', 'vless-reality', 'ss', 'ss2022', 'snell', 'snell5', 'snell-v5'],
@@ -105,11 +113,37 @@ function main(config, profileName) {
   const countryNodes = { '🌍 其他地区': [] };
   Object.keys(countryPatterns).forEach(country => { countryNodes[country] = []; });
 
-  for (const node of nodes) {
+  // Re-applying a local overlay must be safe. Never let a changed endpoint
+  // silently claim the name of a trusted private proxy.
+  function sameNode(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' ||
+        Array.isArray(a) !== Array.isArray(b)) return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every(k =>
+      Object.prototype.hasOwnProperty.call(b, k) && sameNode(a[k], b[k]));
+  }
+  const seen = new Map();
+  const nodes = [];
+  const trusted = privateNodes || [];
+  const combined = trusted.concat(incoming);
+  for (let index = 0; index < combined.length; index++) {
+    const node = combined[index];
     const name = node && node.name;
-    if (!name || PSEUDO_NODE_RE.test(name)) continue;
-
+    if (typeof name !== 'string' || !name.trim() || /[\x00-\x1f\x7f]/.test(name)) {
+      throw new Error('Invalid node name');
+    }
     const self = parseSelfHostedName(name);
+    if (index < trusted.length && (!self || PSEUDO_NODE_RE.test(name))) {
+      throw new Error('Invalid private proxy');
+    }
+    if (seen.has(name)) {
+      if (!sameNode(seen.get(name), node)) throw new Error('Conflicting duplicate node name');
+      continue;
+    }
+    seen.set(name, node);
+    nodes.push(node);
+    if (PSEUDO_NODE_RE.test(name)) continue;
     if (self) {
       selfHostedNodes.push(name);
       const key = `${self.provider}|${self.machine}`;
@@ -163,7 +197,10 @@ function main(config, profileName) {
     : selfRef.concat(countryGroupNames);
   const groups = [];
 
-  groups.push({ name: 'Proxies', type: 'select', proxies: routeGroups });
+  if (!routeGroups.length || (local.requireAirport && !countryGroupNames.length)) {
+    throw new Error('No usable subscription nodes');
+  }
+  groups.push({ name: 'Proxies', type: 'select', proxies: routeGroups.concat(machineGroupNames) });
 
   const appGroups = [
     'AI', 'Netflix', 'HBO', 'DisneyPlus', 'YouTube', 'Bahamut', 'Bilibili',
@@ -189,14 +226,14 @@ function main(config, profileName) {
     } else {
       members = ['Proxies', '🎯Direct'].concat(hasSelfHosted ? [SELF_GROUP] : []).concat(countryGroupNames);
     }
-    groups.push({ name: app, type: 'select', proxies: members });
+    groups.push({ name: app, type: 'select', proxies: members.concat(machineGroupNames) });
   }
 
   groups.push({ name: '🎯Direct', type: 'select', proxies: ['DIRECT', 'Proxies'] });
   groups.push({
     name: '✈️Final',
     type: 'select',
-    proxies: ['Proxies', '🎯Direct'].concat(hasSelfHosted ? [SELF_GROUP] : []).concat(countryGroupNames)
+    proxies: ['Proxies', '🎯Direct'].concat(selfRef, countryGroupNames, machineGroupNames)
   });
 
   // Self-hosted V2：只暴露「总组 + 机器组」，Provider 不单独占一层。
@@ -247,6 +284,24 @@ function main(config, profileName) {
     });
   }
 
+  if (groups.some(group => seen.has(group.name))) throw new Error('Node and group names conflict');
+  if (preferences !== undefined) {
+    // Some clients continue with a plain subscription when an override throws.
+    // An optional default disappearing should not disable our rules.
+    let skipped = !preferences || typeof preferences !== 'object' || Array.isArray(preferences);
+    const allowed = ['AI'].concat(services.map(service => `AI · ${service}`));
+    for (const [name, preferred] of (skipped ? [] : Object.entries(preferences))) {
+      const target = groups.find(g => g.name === name);
+      if (!allowed.includes(name) || !target || !target.proxies.includes(preferred)) {
+        skipped = true;
+        continue;
+      }
+      target.proxies = [preferred].concat(target.proxies.filter(p => p !== preferred));
+    }
+    if (skipped && typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn('MyRules: invalid or unavailable AI preference skipped; standard choices retained.');
+    }
+  }
   const ruleProviders = {};
   const ruleSetUrl = 'https://testingcf.jsdelivr.net/gh/xmzzzw/my-rulesets@main/clash/';
   const ruleSets = [
@@ -358,6 +413,9 @@ function main(config, profileName) {
     }
   }
 
+  delete config['myrules-ai-dedicated'];
+  delete config['myrules-private-proxies'];
+  delete config['myrules-ai-preferences'];
   config.proxies = nodes;
   config['proxy-groups'] = groups;
   config['rule-providers'] = ruleProviders;
