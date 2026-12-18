@@ -9,7 +9,7 @@ node --check overwrite_script.js
 node tests/test_self_hosted_overwrite.js
 
 python3 -m py_compile tools/convert.py
-python3 -m unittest tests/test_self_hosted_policy.py -v
+python3 -m unittest discover -s tests -v
 
 sh -n openclash_overwrite.sh
 sh tests/test_openclash_self_hosted_contract.sh
@@ -25,3 +25,8 @@ sh tests/test_openclash_self_hosted_contract.sh
 - `AI` 与 `Proxies` 的 self-hosted 优先项
 - self-hosted 不泄漏进国家组或 `🌍 其他地区`
 - 无 self-hosted 时保持机场-only 行为
+- 七协议转换、证书指纹、错误脱敏、输出权限
+- 对比 Python、JS 和 OpenClash 预检的组成员及 AI 域名优先级
+- 验证私有覆写可重复应用，缺失、无效或重名节点不会产生半成品
+
+运行整套测试需系统可用的 Python 3、Node.js 及 Ruby（带 YAML、JSON）。预检用法见 [OVERWRITE.md](../OVERWRITE.md#5-openclash)。

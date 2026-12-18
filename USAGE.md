@@ -96,7 +96,19 @@ python3 tools/convert.py --input <文件或URL> --format clash
 
 ## 7. AI 策略
 
-存在 self-hosted 时：
+### 按服务选择
+
+在 Surge / Mihomo 生成器加 `--ai-dedicated`，在 [JS 或 OpenClash](OVERWRITE.md) 按说明开启本地选项。客户端初次加载后，先检查 `Proxies` 仍选择原机场地区，再检查 `AI` 指向目标机器。
+
+- 同时修改全部服务时切换 `AI`。仍选择 `AI` 的子组跟随变更。
+- 单独切换 Claude 时，给 `AI · Claude` 选择机场地区或某个真实协议。恢复跟随只需重新选择 `AI`。
+- OpenAI 覆盖 ChatGPT 和 Codex，Claude 覆盖 Claude Code，Gemini 覆盖 AI Studio 和 Code Assist。Coding 覆盖 GitHub Copilot、Cursor 和 OpenCode。微软消费版 Copilot 归 Other。共用域名按域名归类，同域内无法按页面功能拆分。
+- 机器组可选单个协议，或使用其 TCP、QUIC 自动组。自动测速仅判断测试地址的连通性及延迟，AI 访问权限、长连接和文件上传需单独验收。
+- 切换协议后用新连接验证出口。若需要固定 IPv4，请在服务端统一出站地址，并逐一验证各协议返回的公网地址。
+
+### 兼容原有行为
+
+未开启专用模式且存在 self-hosted 时：
 
 ```text
 AI

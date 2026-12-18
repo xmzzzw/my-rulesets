@@ -7,6 +7,18 @@
 > 自建 VPS 唯一规范：[SELF_HOSTED.md](SELF_HOSTED.md)  
 > Agent 操作手册：[AGENTS.md](AGENTS.md)
 
+## AI 专用模式
+
+需要固定 AI 出口时，启用[独立服务分流](USAGE.md#7-ai-策略)。默认路径为 `AI · OpenAI → AI → 🖥 DMIT · LAX-01 → Trojan`，示例中的机器取输入里排在最前的自建机器。可为单项服务指定另一种协议或机场地区。普通流量默认留在机场。
+
+| 配置入口 | 启用方式 |
+|---|---|
+| Surge 或生成的 Mihomo 配置 | `tools/convert.py --ai-dedicated --private-proxies <本地文件>` |
+| FlClash / Clash Verge Rev | 在传给脚本的本地配置中设置 `myrules-ai-dedicated: true` |
+| OpenClash | 在本机 custom 目录放置开关文件和私有节点，见 [OpenClash 部署与预检](OVERWRITE.md#5-openclash) |
+
+未开启时沿用下列分组方式。
+
 ## 核心结构
 
 机场节点继续按国家动态分组：
@@ -36,8 +48,9 @@ Self-hosted V2 把 Provider 与机器合并为一个可见策略层：
 客户端最终看到的顺序：
 
 ```text
-AI                    Selector
 Proxies               Selector
+AI                    Selector
+...其他应用组
 🎯Direct              Selector
 ✈️Final               Selector
 
@@ -100,7 +113,7 @@ https://raw.githubusercontent.com/xmzzzw/my-rulesets/main/openclash_overwrite.sh
 - 顶层自建自动组直接测试真实协议节点，不嵌套自动组
 - AI 策略优先提供 `🏠 自建节点`
 - 国内 AI API（DeepSeek/智谱/Kimi/通义）继续强制直连
-- 32 个规则集
+- 默认 32 个规则集，AI 专用模式下 38 个
 - 公开仓库不保存任何真实凭据
 
 ## 仓库结构

@@ -21,6 +21,8 @@ Protocol 必须为支持的协议标签。自建节点不会进入国家分组�
 import argparse
 import os
 import re
+import tempfile
+import shlex
 from collections import defaultdict, OrderedDict
 
 COUNTRY_MAP = {
@@ -79,11 +81,17 @@ CN_NAME_MAP = {
 
 PROTOCOLS = [
     'ss', 'ssr', 'trojan', 'anytls', 'vmess', 'vless', 'hysteria2',
-    'hysteria', 'tuic', 'wireguard', 'snell', 'http', 'socks5'
+    'hysteria', 'tuic', 'tuic-v5', 'wireguard', 'snell', 'http', 'socks5'
 ]
 SELF_PROTOCOL_LABELS = {
     'ss', 'ssr', 'trojan', 'anytls', 'vmess', 'vless', 'hysteria2',
-    'hysteria', 'hy2', 'tuic', 'wireguard', 'snell', 'http', 'socks5'
+    'hysteria', 'hy2', 'tuic', 'tuic-v5', 'wireguard', 'snell', 'http', 'socks5',
+    'ss2022', 'snell5', 'snell-v5', 'vless-reality',
+}
+AI_SERVICES = ('OpenAI', 'Claude', 'Gemini', 'Grok', 'Perplexity', 'Coding', 'Other')
+TRANSPORTS = {
+    'TCP': {'trojan', 'anytls', 'vless', 'vless-reality', 'ss', 'ss2022', 'snell', 'snell5', 'snell-v5'},
+    'QUIC': {'hy2', 'hysteria2', 'tuic', 'tuic-v5'},
 }
 PSEUDO_NODE_RE = re.compile(
     r'Traffic|Expire|流量|到期|剩余|套餐|官网|订阅|^Panel|^www\.|creamdata\.xyz|节点|主页',
@@ -103,7 +111,7 @@ def parse_self_hosted_name(name):
     if len(parts) != 3:
         return None
     provider, machine, protocol = parts
-    if not SELF_ID_RE.fullmatch(provider) or not SELF_ID_RE.fullmatch(machine):
+    if not protocol or not SELF_ID_RE.fullmatch(provider) or not SELF_ID_RE.fullmatch(machine):
         return None
     proto_token = protocol.split()[0].lower()
     if proto_token not in SELF_PROTOCOL_LABELS:
@@ -112,6 +120,7 @@ def parse_self_hosted_name(name):
         'provider': provider,
         'machine': machine,
         'protocol': protocol,
+        'token': proto_token,
         'node': name,
         'group_name': f'🖥 {provider} · {machine}',
         'auto_name': f'🖥 {provider} · {machine}-自动',
@@ -165,21 +174,29 @@ def read_input(path_or_url):
 def parse_proxies(content):
     """解析 Surge 风格 [Proxy] 节点行。"""
     nodes = []
+    section = None
     for line in content.splitlines():
-        match = re.match(r'^(.+?) = ([\w-]+), (.+)$', line.strip())
+        line = line.strip()
+        if line.startswith('[') and line.endswith(']'):
+            section = line.lower()
+            continue
+        if section not in (None, '[proxy]') or line.startswith(('#', ';', '//')):
+            continue
+        match = re.match(r'^(.+?)\s*=\s*([\w-]+)\s*,\s*(.+)$', line)
         if not match:
             continue
         name, proto, _ = match.groups()
+        proto = proto.lower()
         if proto in PROTOCOLS:
             nodes.append({'name': name.strip(), 'proto': proto, 'line': line.strip()})
     return nodes
 
 
 def is_surge_conf(content):
-    return '[Proxy]' in content and any(f' = {proto}, ' in content for proto in PROTOCOLS)
+    return '[proxy]' in content.lower() and bool(parse_proxies(content))
 
 
-def build_policy_groups(nodes, single_node_merge=True):
+def build_policy_groups(nodes, single_node_merge=True, ai_dedicated=False):
     """
     构建前端可见策略。
     返回 (groups, by_country, self_hosted_nodes)。
@@ -202,8 +219,10 @@ def build_policy_groups(nodes, single_node_merge=True):
                     'group_name': self_info['group_name'],
                     'auto_name': self_info['auto_name'],
                     'nodes': [],
+                    'tokens': {},
                 }
             machines[key]['nodes'].append(name)
+            machines[key]['tokens'][name] = self_info['token']
             continue
 
         by_country[detect_country(name)].append(name)
@@ -225,7 +244,12 @@ def build_policy_groups(nodes, single_node_merge=True):
         countries.append('🌍 其他地区')
 
     has_self = bool(self_hosted_nodes)
-    route_groups = ([SELF_GROUP] if has_self else []) + countries
+    machine_group_names = [machine['group_name'] for machine in machines.values()]
+    self_ref = [SELF_GROUP] if has_self else []
+    route_groups = self_ref + countries
+    if ai_dedicated:
+        # Never route non-AI traffic through the VPS by default, even if the subscription is empty.
+        route_groups = (countries or ['REJECT']) + self_ref
     groups = [{'name': 'Proxies', 'type': 'select', 'members': route_groups}]
 
     app_groups = [
@@ -234,6 +258,13 @@ def build_policy_groups(nodes, single_node_merge=True):
         'Microsoft', 'Scholar', 'Apple', 'Google', 'Tiktok',
     ]
     for app in app_groups:
+        if app == 'AI' and ai_dedicated:
+            members = machine_group_names + self_ref + ['Proxies', '🎯Direct'] + countries
+            groups.append({'name': app, 'type': 'select', 'members': members})
+            for service in AI_SERVICES:
+                groups.append({'name': f'AI · {service}', 'type': 'select',
+                               'members': ['AI'] + members + self_hosted_nodes})
+            continue
         if app == 'AI' and has_self:
             members = [SELF_GROUP, 'Proxies', '🎯Direct'] + countries
         else:
@@ -248,7 +279,6 @@ def build_policy_groups(nodes, single_node_merge=True):
     })
 
     if has_self:
-        machine_group_names = [machine['group_name'] for machine in machines.values()]
         groups.append({
             'name': SELF_GROUP,
             'type': 'select',
@@ -264,19 +294,22 @@ def build_policy_groups(nodes, single_node_merge=True):
         })
 
         for machine in machines.values():
-            groups.append({
-                'name': machine['group_name'],
-                'type': 'select',
-                'members': [machine['auto_name']] + machine['nodes'],
-            })
-            groups.append({
-                'name': machine['auto_name'],
-                'type': 'url-test',
-                'members': machine['nodes'],
-                'url': TEST_URL,
-                'interval': 300,
-                'tolerance': 100,
-            })
+            nodes_in_machine = machine['nodes']
+            tests = {machine['auto_name']: nodes_in_machine}
+            if ai_dedicated:
+                for transport, tokens in TRANSPORTS.items():
+                    subset = [name for name in nodes_in_machine if machine['tokens'][name] in tokens]
+                    if subset:
+                        tests[f"{machine['group_name']}-{transport} 自动"] = subset
+                default = next((n for n in nodes_in_machine if machine['tokens'][n] == 'trojan'),
+                               nodes_in_machine[0])
+                members = [default] + list(tests) + [n for n in nodes_in_machine if n != default]
+            else:
+                members = list(tests) + nodes_in_machine
+            groups.append({'name': machine['group_name'], 'type': 'select', 'members': members})
+            for auto, subset in tests.items():
+                groups.append({'name': auto, 'type': 'url-test', 'members': subset,
+                               'url': TEST_URL, 'interval': 300, 'tolerance': 100})
 
     for country in countries:
         names = by_country[country]
@@ -359,14 +392,24 @@ DOUYIN_DIRECT_DOMAINS = (
 )
 
 
-def build_rules():
+def rule_sources(ai_dedicated):
+    # Preserve provider IDs and existing cache paths outside AI.
+    for index, (file, policy) in enumerate(RULESET_MAP):
+        if ai_dedicated and policy == 'AI':
+            for service in AI_SERVICES:
+                yield f'ai_{service}', f'AI_{service}.list', f'AI · {service}'
+        else:
+            yield f'provider_{index}', file, policy
+
+
+def build_rules(ai_dedicated=False):
     base = 'https://testingcf.jsdelivr.net/gh/xmzzzw/my-rulesets@main'
     rules = [
         'DEST-PORT,123,🎯Direct',
         'DOMAIN-SUFFIX,jsdelivr.net,🎯Direct',
         'DOMAIN-SUFFIX,creamdata.xyz,🎯Direct',
     ]
-    for file, policy in RULESET_MAP:
+    for _, file, policy in rule_sources(ai_dedicated):
         if file == 'blackmatrix7_TikTok.list':
             rules.extend(f'DOMAIN-SUFFIX,{domain},🎯Direct' for domain in DOUYIN_DIRECT_DOMAINS)
         rules.append(f'RULE-SET,{base}/{file},{policy},update-interval=86400')
@@ -395,13 +438,134 @@ def to_surge(nodes, groups, rules):
 
 
 def _surge_params(line):
-    parts = [part.strip() for part in line.split(',')]
+    # Surge permits quoted strings containing commas, e.g. alpn="h2,http/1.1".
+    lexer = shlex.shlex(line, posix=True)
+    lexer.commenters = ''
+    lexer.whitespace = ','
+    lexer.whitespace_split = True
+    lexer.quotes = '"'
+    parts = [part.strip() for part in lexer]
     params = {}
     for part in parts[3:]:
-        if '=' in part:
-            key, value = part.split('=', 1)
-            params[key.strip()] = value.strip()
+        key, sep, value = part.partition('=')
+        if not sep:
+            raise ValueError('Expected key=value')
+        params[key.strip().lower()] = value.strip()
     return parts, params
+
+
+def to_mihomo_proxy(node):
+    """Translate Surge proxy fields without passing private lines through diagnostics."""
+    parts, params = _surge_params(node['line'])
+    name, proto = node['name'], node['proto']
+    if len(parts) < 3 or not parts[2].isdecimal() or not 0 < int(parts[2]) <= 65535:
+        raise ValueError('Invalid proxy endpoint')
+    proxy = {'name': name, 'type': 'tuic' if proto == 'tuic-v5' else proto,
+             'server': parts[1], 'port': int(parts[2])}
+
+    def flag(key, default=False):
+        value = params.pop(key, str(default)).lower()
+        if value not in ('true', 'false'):
+            raise ValueError('Expected boolean')
+        return value == 'true'
+
+    def required(key):
+        if not params.get(key):
+            raise ValueError('Missing proxy credential')
+        return params.pop(key)
+
+    for key in ('tfo', 'udp-relay'):
+        if key in params:
+            proxy['udp' if key == 'udp-relay' else key] = flag(key)
+    if proto in ('trojan', 'anytls', 'ss', 'snell', 'vmess', 'vless'):
+        proxy.setdefault('udp', True)
+
+    if proto == 'ss':
+        proxy['cipher'] = params.pop('encrypt-method', 'aes-256-gcm')
+        proxy['password'] = required('password')
+        if 'obfs' in params:
+            proxy['plugin'] = 'obfs'
+            proxy['plugin-opts'] = {'mode': params.pop('obfs'), 'host': params.pop('obfs-host', '')}
+    elif proto == 'snell':
+        proxy['psk'] = required('psk')
+        proxy['version'] = int(params.pop('version', '5'))
+        if 'reuse' in params:
+            proxy['reuse'] = flag('reuse')
+        if 'obfs' in params:
+            proxy['obfs-opts'] = {'mode': params.pop('obfs'), 'host': params.pop('obfs-host', '')}
+    elif proto in ('trojan', 'anytls', 'hysteria2'):
+        proxy['password'] = required('password')
+        if proto == 'anytls' and 'reuse' in params:
+            proxy['disable-reuse'] = not flag('reuse')
+        if proto == 'hysteria2':
+            if 'download-bandwidth' in params:
+                proxy['down'] = params.pop('download-bandwidth')
+            if 'salamander-password' in params:
+                proxy.update({'obfs': 'salamander', 'obfs-password': params.pop('salamander-password')})
+    elif proto in ('tuic', 'tuic-v5'):
+        if proto == 'tuic' and 'token' in params:
+            proxy['token'] = required('token')
+        else:
+            proxy['uuid'] = required('uuid')
+            proxy['password'] = required('password')
+        for key in ('udp-relay-mode', 'congestion-controller'):
+            if key in params:
+                proxy[key] = params.pop(key)
+    elif proto in ('vless', 'vmess'):
+        proxy['uuid'] = required('username' if 'username' in params else 'uuid')
+        proxy['tls'] = flag('tls')
+        if proto == 'vmess':
+            proxy['alterId'] = int(params.pop('alterid', '0'))
+            proxy['cipher'] = params.pop('encrypt-method', 'auto')
+        else:
+            proxy['packet-encoding'] = 'xudp'
+            for key in ('flow', 'encryption'):
+                if key in params:
+                    proxy[key] = params.pop(key)
+            if 'reality-public-key' in params:
+                proxy['tls'] = True
+                proxy['client-fingerprint'] = 'chrome'
+                proxy['reality-opts'] = {
+                    'public-key': required('reality-public-key'),
+                    'short-id': params.pop('reality-short-id', ''),
+                }
+    elif proto in ('http', 'socks5'):
+        for key in ('username', 'password'):
+            if key in params:
+                proxy[key] = params.pop(key)
+    else:
+        # Do not emit an unauthenticated skeleton for formats requiring external sections.
+        raise ValueError('No Mihomo mapping for this protocol')
+
+    if proto in ('trojan', 'anytls', 'hysteria2', 'tuic', 'tuic-v5', 'vless', 'vmess'):
+        proxy['skip-cert-verify'] = flag('skip-cert-verify')
+        if 'sni' in params:
+            proxy['servername' if proto in ('vless', 'vmess') else 'sni'] = params.pop('sni')
+        if 'server-cert-fingerprint-sha256' in params:
+            fingerprint = params.pop('server-cert-fingerprint-sha256').replace(':', '')
+            if not re.fullmatch('[0-9a-fA-F]{64}', fingerprint):
+                raise ValueError('Invalid certificate pin')
+            proxy['fingerprint'] = fingerprint
+            proxy['skip-cert-verify'] = False
+        if 'server-cert-verify-name' in params:
+            proxy['name-cert-verify'] = params.pop('server-cert-verify-name')
+        if 'alpn' in params:
+            proxy['alpn'] = [v.strip() for v in params.pop('alpn').split(',')]
+        if 'client-fingerprint' in params:
+            proxy['client-fingerprint'] = params.pop('client-fingerprint')
+        if flag('ws'):
+            proxy['network'] = 'ws'
+            proxy['ws-opts'] = {'path': params.pop('ws-path', '/')}
+            if 'ws-headers' in params:
+                proxy['ws-opts']['headers'] = dict(
+                    h.split(':', 1) for h in params.pop('ws-headers').split('|')
+                )
+        if flag('grpc'):
+            proxy['network'] = 'grpc'
+            proxy['grpc-opts'] = {'grpc-service-name': params.pop('grpc-service-name', '')}
+    if params and parse_self_hosted_name(name):
+        raise ValueError('Unsupported private proxy parameter')
+    return proxy
 
 
 def to_clash(nodes, groups, _rules):
@@ -439,42 +603,7 @@ def to_clash(nodes, groups, _rules):
         'rules': [],
     }
 
-    for node in nodes:
-        parts, params = _surge_params(node['line'])
-        if len(parts) < 3:
-            continue
-
-        name, proto = node['name'], node['proto']
-        proxy = {'name': name, 'type': proto, 'server': parts[1], 'port': int(parts[2])}
-
-        if proto == 'ss':
-            proxy.update({
-                'cipher': params.get('encrypt-method', 'aes-256-gcm'),
-                'password': params.get('password', ''),
-                'udp': params.get('udp-relay', 'true').lower() == 'true',
-            })
-        elif proto in ('trojan', 'anytls'):
-            proxy['password'] = params.get('password', '')
-            if 'sni' in params:
-                proxy['sni'] = params['sni']
-            proxy['skip-cert-verify'] = params.get('skip-cert-verify', 'false').lower() == 'true'
-            proxy['udp'] = params.get('udp-relay', 'true').lower() == 'true'
-        elif proto == 'vmess':
-            proxy['uuid'] = params.get('uuid', '')
-            proxy['alterId'] = int(params.get('alterId', '0') or '0')
-            proxy['cipher'] = params.get('encrypt-method', 'auto')
-            proxy['udp'] = True
-        elif proto == 'snell':
-            proxy['psk'] = params.get('psk', '')
-            proxy['version'] = int(params.get('version', '5') or '5')
-            proxy['udp'] = True
-        elif proto == 'hysteria2':
-            proxy['password'] = params.get('password', '')
-            if 'sni' in params:
-                proxy['sni'] = params['sni']
-            proxy['skip-cert-verify'] = params.get('skip-cert-verify', 'false').lower() == 'true'
-
-        config['proxies'].append(proxy)
+    config['proxies'] = [to_mihomo_proxy(node) for node in nodes]
 
     for item in groups:
         group = {'name': item['name'], 'type': item['type'], 'proxies': item['members']}
@@ -491,8 +620,8 @@ def to_clash(nodes, groups, _rules):
     for domain in ('jsdelivr.net', 'creamdata.xyz'):
         config['rules'].append(f'DOMAIN-SUFFIX,{domain},🎯Direct')
 
-    for idx, (file, policy) in enumerate(RULESET_MAP):
-        provider_id = f'provider_{idx}'
+    ai_dedicated = any(g['name'] == 'AI · OpenAI' for g in groups)
+    for provider_id, file, policy in rule_sources(ai_dedicated):
         config['rule-providers'][provider_id] = {
             'type': 'http',
             'behavior': 'classical',
@@ -529,6 +658,8 @@ def auto_output_name(args, protos):
     fmt = args.format if args.format in ('surge', 'clash') else 'clash'
     term = 'Surge' if fmt == 'surge' else 'Clash'
     ext = 'conf' if fmt == 'surge' else 'yaml'
+    name = re.sub(r'[^A-Za-z0-9._-]', '_', name)
+    proto = re.sub(r'[^A-Za-z0-9._-]', '_', proto)
     return f'{name}_{proto}_{term}_MyRules.{ext}'
 
 
@@ -537,6 +668,8 @@ def main():
     parser.add_argument('--input', required=True, help='输入文件或订阅 URL')
     parser.add_argument('--format', choices=['surge', 'clash', 'auto'], default='auto')
     parser.add_argument('--no-merge-single', action='store_true')
+    parser.add_argument('--ai-dedicated', action='store_true', help='仅 AI 默认走首台自建机器，按服务独立选择协议')
+    parser.add_argument('--private-proxies', help='从本地 Surge 文件合并私有节点')
     parser.add_argument('--subscription-refresh', action='store_true')
     parser.add_argument('--output')
     parser.add_argument('--protocol')
@@ -545,11 +678,21 @@ def main():
     content = read_input(args.input)
     nodes = parse_proxies(content)
     if not nodes:
-        print(f'⚠️ 未识别到节点。输入前 200 字符:\n{content[:200]}')
+        print('未识别到节点，请检查输入格式。')
         return 2
 
+    private_nodes = []
+    if args.private_proxies:
+        with open(args.private_proxies, encoding='utf-8') as handle:
+            private_nodes = parse_proxies(handle.read())
+        if not private_nodes or any(not parse_self_hosted_name(n['name']) for n in private_nodes):
+            raise ValueError('Invalid private proxy list')
+        nodes = private_nodes + nodes
+    if len({n['name'] for n in nodes}) != len(nodes):
+        raise ValueError('Duplicate node name')
+
     protos = detect_node_protocols([node['line'] for node in nodes])
-    groups, by_country, self_nodes = build_policy_groups(nodes, not args.no_merge_single)
+    groups, by_country, self_nodes = build_policy_groups(nodes, not args.no_merge_single, args.ai_dedicated)
 
     print(f'✅ 识别到 {len(nodes)} 个节点，协议分布: {protos}')
     if self_nodes:
@@ -566,7 +709,7 @@ def main():
     if args.format == 'auto':
         args.format = 'surge' if is_surge_conf(content) else 'clash'
 
-    rules = build_rules()
+    rules = build_rules(args.ai_dedicated)
     output = to_clash(nodes, groups, rules) if args.format == 'clash' else to_surge(nodes, groups, rules)
 
     if (
@@ -574,17 +717,30 @@ def main():
         and args.input.startswith(('http://', 'https://'))
         and args.format == 'surge'
     ):
-        output = output.replace('[Proxy]\n', '[Proxy]\n#!include ' + args.input + '\n', 1)
+        # Do not duplicate subscription nodes with a static snapshot.
+        output = to_surge(private_nodes, groups, rules).replace('[Proxy]\n', '[Proxy]\n#!include ' + args.input + '\n', 1)
 
     if not args.output:
         args.output = auto_output_name(args, protos)
 
-    with open(args.output, 'w', encoding='utf-8') as handle:
-        handle.write(output)
-
-    print(f'✅ 已写入: {args.output}')
+    # A newly generated profile can contain credentials. Replace atomically with mode 0600.
+    with tempfile.NamedTemporaryFile(dir=os.path.dirname(os.path.abspath(args.output)),
+                                     mode='w', encoding='utf-8', delete=False) as handle:
+        try:
+            handle.write(output)
+            handle.close()
+            os.replace(handle.name, args.output)
+        finally:
+            if os.path.exists(handle.name):
+                os.unlink(handle.name)
+    print('✅ 配置已写入。')
     return 0
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except Exception as error:
+        # URL errors and parser exceptions can contain subscription tokens or credentials.
+        print(f'转换失败（{type(error).__name__}），请检查输入、协议参数、依赖和输出路径。')
+        raise SystemExit(2)

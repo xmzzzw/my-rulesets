@@ -27,3 +27,9 @@ Flower_*
 # 如需提交 yaml，需显式 git add -f
 *.yaml
 *.yml
+
+# 离线校验脚本可提交，设备上的 Surge 节点和策略文件禁止提交
+!tests/render_openclash.sh
+*.conf
+*.dconf
+*.sgmodule

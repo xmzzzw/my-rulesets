@@ -20,6 +20,16 @@
 
 LOG_TIP "Start Running MyRules Custom Overwrite Scripts..."
 CONFIG_FILE="$1"
+CUSTOM_DIR="${MYRULES_CUSTOM_DIR:-/etc/openclash/custom}"
+PRIVATE_PROXIES=""
+AI_SERVICES="OpenAI Claude Gemini Grok Perplexity Coding Other"
+if [ -f "$CUSTOM_DIR/myrules-ai.enabled" ]; then
+  PRIVATE_PROXIES="$CUSTOM_DIR/myrules-proxies.yaml"
+  if [ ! -r "$PRIVATE_PROXIES" ] || ! command -v ruby_arr_head_add_file >/dev/null; then
+    LOG_TIP "MyRules ERROR: private proxy file or OpenClash file helper missing."
+    exit 1
+  fi
+fi
 RULE_BASE="https://testingcf.jsdelivr.net/gh/xmzzzw/my-rulesets@main/clash"
 RULE_PATH="./rule_provider"
 TEST_URL="https://www.gstatic.com/generate_204"
@@ -28,17 +38,13 @@ oneliner() {
   tr -d '\n' | sed 's/[[:space:]][[:space:]]*/ /g'
 }
 
-ruby_escape_file() {
-  sed 's/\\/\\\\/g; s/"/\\"/g; s/.*/"&",/' "$1"
-}
-
 # ============ 1. 注入 rule-providers ============
 RPS=$(cat << 'EOF_RPS' | oneliner
 'provider_0'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/nexitallyy_Extra_CN_3.list','path'=>'REPL_RP/provider_0.list','interval'=>86400},
 'provider_1'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_GlobalScholar.list','path'=>'REPL_RP/provider_1.list','interval'=>86400},
 'provider_2'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_myTVSUPER.list','path'=>'REPL_RP/provider_2.list','interval'=>86400},
 'provider_3'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/nexitallyy_Extra_Crypto.list','path'=>'REPL_RP/provider_3.list','interval'=>86400},
-'provider_4'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/nexitallyy_Extra_AI.list','path'=>'REPL_RP/provider_4.list','interval'=>86400},
+REPL_AI
 'provider_5'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_Google.list','path'=>'REPL_RP/provider_5.list','interval'=>86400},
 'provider_6'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_YouTube.list','path'=>'REPL_RP/provider_6.list','interval'=>86400},
 'provider_7'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_GameDownload.list','path'=>'REPL_RP/provider_7.list','interval'=>86400},
@@ -68,62 +74,34 @@ RPS=$(cat << 'EOF_RPS' | oneliner
 'provider_31'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_WeChat.list','path'=>'REPL_RP/provider_31.list','interval'=>86400}
 EOF_RPS
 )
-RPS=$(echo "$RPS" | sed "s|REPL_RB|${RULE_BASE}|g; s|REPL_RP|${RULE_PATH}|g")
-ruby_merge_hash "$CONFIG_FILE" "['rule-providers']" "$RPS"
+AI_RPS=""
+AI_RULES=""
+if [ -n "$PRIVATE_PROXIES" ]; then
+  for service in $AI_SERVICES; do
+    AI_RPS="${AI_RPS}'ai_${service}'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/AI_${service}.list','path'=>'REPL_RP/AI_${service}.list','interval'=>86400},"
+    AI_RULES="${AI_RULES}\"RULE-SET,ai_${service},AI · ${service}\","
+  done
+else
+  AI_RPS="'provider_4'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/nexitallyy_Extra_AI.list','path'=>'REPL_RP/provider_4.list','interval'=>86400},"
+  AI_RULES='"RULE-SET,provider_4,AI",'
+fi
+RPS=$(printf '%s' "$RPS" | sed "s|REPL_AI|${AI_RPS}|; s|REPL_RB|${RULE_BASE}|g; s|REPL_RP|${RULE_PATH}|g")
 
-# ============ 2. 提取节点并识别 Self-hosted ============
-NODE_NAMES_FILE=$(mktemp)
-NORMAL_NODES_FILE=$(mktemp)
-SELF_INDEX_FILE=$(mktemp)
-SELF_NODES_FILE=$(mktemp)
-SELF_MACHINES_FILE=$(mktemp)
-ACTIVE_COUNTRIES_FILE=$(mktemp)
-OTHER_NODES_FILE=$(mktemp)
-
-ruby -ryaml -rYAML -I "/usr/share/openclash" -E UTF-8 -e '
-  value = YAML.load_file(ARGV[0])
-  Array(value["proxies"]).each do |p|
-    n = p["name"]
-    next unless n.is_a?(String) && !n.empty?
-    puts n
-  end
-' "$CONFIG_FILE" 2>/dev/null \
-  | grep -viE 'Traffic|Expire|流量|到期|剩余|套餐|官网|订阅|^Panel|^www\.|creamdata\.xyz|节点|主页' \
-  > "$NODE_NAMES_FILE"
-
-# 命名合同：
-#   <Provider> | <Machine-ID> | <Protocol>
-# Provider / Machine-ID: ASCII 字母数字 . _ -
-# Protocol: 支持清单中的标签（Snell/HY2/Hysteria2/AnyTLS/TUIC/...）
-while IFS= read -r node; do
-  [ -z "$node" ] && continue
-  parsed=$(printf '%s\n' "$node" | awk -F'|' '
-    NF == 3 {
-      provider=$1; machine=$2; proto=$3
-      gsub(/^[[:space:]]+|[[:space:]]+$/, "", provider)
-      gsub(/^[[:space:]]+|[[:space:]]+$/, "", machine)
-      gsub(/^[[:space:]]+|[[:space:]]+$/, "", proto)
-      split(proto, parts, /[[:space:]]+/)
-      p=tolower(parts[1])
-      if (provider ~ /^[A-Za-z0-9][A-Za-z0-9._-]*$/ &&
-          machine ~ /^[A-Za-z0-9][A-Za-z0-9._-]*$/ &&
-          p ~ /^(ss|ssr|trojan|anytls|vmess|vless|hysteria2|hysteria|hy2|tuic|wireguard|snell|http|socks5)$/) {
-        printf "%s\t%s\t%s\n", provider, machine, $0
-      }
-    }
-  ')
-  if [ -n "$parsed" ]; then
-    printf '%s\n' "$parsed" >> "$SELF_INDEX_FILE"
-    printf '%s\n' "$node" >> "$SELF_NODES_FILE"
-  else
-    printf '%s\n' "$node" >> "$NORMAL_NODES_FILE"
-  fi
-done < "$NODE_NAMES_FILE"
-
-awk -F '\t' '!seen[$1 FS $2]++ { print $1 "\t" $2 }' "$SELF_INDEX_FILE" > "$SELF_MACHINES_FILE"
-
-# ============ 3. 国家识别表 ============
-cat > /tmp/myrules_country_table << 'EOF_COUNTRY'
+# 2. Parse both YAML files in memory. Only public names, never proxy fields,
+# cross the shell boundary. The OpenClash helper will read the private file
+# itself when it replays the recorded calls against the runtime copy.
+build_myrules_groups() {
+  ruby -ryaml -E UTF-8 - "$CONFIG_FILE" "$PRIVATE_PROXIES" "$TEST_URL" "$AI_SERVICES" 2>/dev/null <<'RUBY'
+config_file, private_file, test_url, services = ARGV
+dedicated = !private_file.empty?
+def load_nodes(file)
+  YAML.safe_load(File.read(file), aliases: true).fetch("proxies", [])
+end
+source = load_nodes(config_file)
+private_nodes = dedicated ? load_nodes(private_file) : []
+raise if dedicated && (!private_nodes.is_a?(Array) || private_nodes.empty?)
+raise unless source.is_a?(Array)
+country_data = <<'COUNTRIES'
 🇭🇰 香港@(香港|🇭🇰|[^A-Za-z]HK[^A-Za-z]|Hong ?Kong)
 🇸🇬 新加坡@(新加坡|🇸🇬|[^A-Za-z]SG[^A-Za-z]|Singapore)
 🇯🇵 日本@(日本|🇯🇵|[^A-Za-z]JP[^A-Za-z]|Japan)
@@ -171,124 +149,113 @@ cat > /tmp/myrules_country_table << 'EOF_COUNTRY'
 🇨🇱 智利@(智利|🇨🇱|[^A-Za-z]CL[^A-Za-z]|Chile)
 🇨🇴 哥伦比亚@(哥伦比亚|🇨🇴|[^A-Za-z]CO[^A-Za-z]|Colombia)
 🇵🇪 秘鲁@(秘鲁|🇵🇪|[^A-Za-z]PE[^A-Za-z]|Peru)
-EOF_COUNTRY
+COUNTRIES
+countries = country_data.lines.map do |row|
+  country, pattern = row.strip.split("@", 2)
+  [country, Regexp.new(pattern, Regexp::IGNORECASE)]
+end
+regions = Hash.new { |h, k| h[k] = [] }
+other = "🌍 其他地区"
+machines = Hash.new { |h, k| h[k] = {} }
+tokens = %w[ss ss2022 ssr trojan anytls vmess vless vless-reality hysteria2 hysteria hy2 tuic tuic-v5 wireguard snell snell5 snell-v5 http socks5]
+transports = {
+  "TCP" => %w[trojan anytls vless vless-reality ss ss2022 snell snell5 snell-v5],
+  "QUIC" => %w[hy2 hysteria2 tuic tuic-v5]
+}
+self_nodes = []
+seen = {}
+(private_nodes + source).each_with_index do |node, index|
+  name = node.fetch("name")
+  # OpenClash evaluates recorded Ruby literals. Reject multiline names,
+  # interpolation and command delimiters before passing the literal to it.
+  raise unless name.is_a?(String) && !name.empty? && !name.match?(/[[:cntrl:]`]|#[{@$]/)
+  if seen.key?(name)
+    raise unless seen[name] == node
+    next
+  end
+  seen[name] = node
+  is_private = index < private_nodes.length
+  if name.match?(/Traffic|Expire|流量|到期|剩余|套餐|官网|订阅|^Panel|^www\.|creamdata\.xyz|节点|主页/i)
+    raise if is_private
+    next
+  end
+  parts = name.split("|", -1).map(&:strip)
+  token = parts.last.to_s.split.first.to_s.downcase
+  if parts.size == 3 && parts.take(2).all? { |id| id.match?(/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/) } && tokens.include?(token)
+    machines["🖥 #{parts[0]} · #{parts[1]}"][name] = token
+    self_nodes << name
+  else
+    raise if is_private
+    country = countries.find { |_, matcher| matcher.match?(" #{name} ") }
+    regions[country ? country.first : other] << name
+  end
+end
+regions.keys.each do |country|
+  regions[other].concat(regions.delete(country)) if country != other && regions[country].size < 2
+end
+region_names = regions.keys.reject { |name| name == other }.sort_by { |name| -regions[name].size }
+region_names << other if regions.key?(other)
+self_ref = self_nodes.empty? ? [] : ["🏠 自建节点"]
+groups = []
+select_group = lambda do |name, members|
+  raise if members.empty?
+  groups << {"name" => name, "type" => "select", "proxies" => members}
+end
+auto_group = lambda do |name, members|
+  groups << {"name" => name, "type" => "url-test", "proxies" => members,
+             "url" => test_url, "interval" => 300, "tolerance" => 100}
+end
+routes = self_ref + region_names
+routes = (region_names.empty? ? ["REJECT"] : region_names) + self_ref if dedicated
+select_group.call("Proxies", routes)
+app_choices = ["Proxies", "🎯Direct"] + self_ref + region_names
+ai_choices = (dedicated ? machines.keys : []) + self_ref + ["Proxies", "🎯Direct"] + region_names
+select_group.call("AI", ai_choices)
+if dedicated
+  services.split.each { |svc| select_group.call("AI · #{svc}", ["AI"] + ai_choices + self_nodes) }
+end
+%w[Netflix HBO DisneyPlus YouTube Bahamut Bilibili MyTVSuper Telegram Crypto Steam Epic Xbox PlayStation Microsoft Scholar Apple Google Tiktok].each do |name|
+  select_group.call(name, app_choices.dup)
+end
+select_group.call("🎯Direct", ["DIRECT", "Proxies"])
+select_group.call("✈️Final", app_choices.dup)
+unless self_nodes.empty?
+  select_group.call("🏠 自建节点", ["🏠 自建节点-自动"] + machines.keys)
+  auto_group.call("🏠 自建节点-自动", self_nodes)
+  machines.each do |name, members|
+    tests = {"#{name}-自动" => members.keys}
+    if dedicated
+      transports.each do |kind, labels|
+        subset = members.select { |_, token| labels.include?(token) }.keys
+        tests["#{name}-#{kind} 自动"] = subset unless subset.empty?
+      end
+      first = members.key("trojan") || members.keys.first
+      choices = [first] + tests.keys + (members.keys - [first])
+    else
+      choices = tests.keys + members.keys
+    end
+    select_group.call(name, choices)
+    tests.each { |label, nodes| auto_group.call(label, nodes) }
+  end
+end
+region_names.each do |country|
+  select_group.call(country, ["#{country}-自动"] + regions[country])
+  auto_group.call("#{country}-自动", regions[country])
+end
+puts groups.inspect
+RUBY
+}
 
-# ============ 4. 计算独立国家（仅机场节点） ============
-while IFS='@' read -r name regex; do
-  [ -z "$name" ] && continue
-  cnt=$(grep -icE "$regex" "$NORMAL_NODES_FILE" || true)
-  [ "$cnt" -ge 2 ] && printf '%s@%s@%s\n' "$cnt" "$name" "$regex"
-done < /tmp/myrules_country_table \
-  | sort -t'@' -k1,1 -rn > "$ACTIVE_COUNTRIES_FILE"
-
-while IFS= read -r node; do
-  [ -z "$node" ] && continue
-  matched=0
-  while IFS='@' read -r cnt name regex; do
-    [ -z "$name" ] && continue
-    if printf '%s\n' "$node" | grep -qiE "$regex"; then
-      matched=1
-      break
-    fi
-  done < "$ACTIVE_COUNTRIES_FILE"
-  [ "$matched" = "0" ] && printf '%s\n' "$node" >> "$OTHER_NODES_FILE"
-done < "$NORMAL_NODES_FILE"
-
-# ============ 5. 生成 Self-hosted / 国家 / 其他地区组 ============
-SELF_GROUPS=""
-SELF_TOP_REF=""
-SELF_APP_REF=""
-AI_PREFIX=""
-
-if [ -s "$SELF_NODES_FILE" ]; then
-  SELF_REFS=$(ruby_escape_file "$SELF_NODES_FILE" | tr -d '\n')
-  SELF_REFS="${SELF_REFS%,}"
-
-  MACHINE_GROUP_REFS=""
-  while IFS="$(printf '\t')" read -r provider machine; do
-    [ -z "$provider" ] && continue
-    group="🖥 ${provider} · ${machine}"
-    auto="${group}-自动"
-    MACHINE_GROUP_REFS="${MACHINE_GROUP_REFS}\"${group}\","
-
-    MACHINE_NODE_FILE=$(mktemp)
-    awk -F '\t' -v p="$provider" -v m="$machine" '$1 == p && $2 == m { print $3 }' "$SELF_INDEX_FILE" > "$MACHINE_NODE_FILE"
-    MACHINE_NODE_REFS=$(ruby_escape_file "$MACHINE_NODE_FILE" | tr -d '\n')
-    MACHINE_NODE_REFS="${MACHINE_NODE_REFS%,}"
-    rm -f "$MACHINE_NODE_FILE"
-
-    SELF_GROUPS="${SELF_GROUPS}{\"name\"=>\"${group}\",\"type\"=>\"select\",\"proxies\"=>[\"${auto}\",${MACHINE_NODE_REFS}]},"
-    SELF_GROUPS="${SELF_GROUPS}{\"name\"=>\"${auto}\",\"type\"=>\"url-test\",\"proxies\"=>[${MACHINE_NODE_REFS}],\"url\"=>\"${TEST_URL}\",\"interval\"=>300,\"tolerance\"=>100},"
-  done < "$SELF_MACHINES_FILE"
-
-  MACHINE_GROUP_REFS="${MACHINE_GROUP_REFS%,}"
-  SELF_HEAD="{\"name\"=>\"🏠 自建节点\",\"type\"=>\"select\",\"proxies\"=>[\"🏠 自建节点-自动\",${MACHINE_GROUP_REFS}]},"
-  SELF_HEAD="${SELF_HEAD}{\"name\"=>\"🏠 自建节点-自动\",\"type\"=>\"url-test\",\"proxies\"=>[${SELF_REFS}],\"url\"=>\"${TEST_URL}\",\"interval\"=>300,\"tolerance\"=>100},"
-  SELF_GROUPS="${SELF_HEAD}${SELF_GROUPS}"
-
-  SELF_TOP_REF='"🏠 自建节点",'
-  SELF_APP_REF='"🏠 自建节点",'
-  AI_PREFIX='"🏠 自建节点",'
+if ! GROUPS_RB=$(build_myrules_groups); then
+  LOG_TIP "MyRules ERROR: invalid private nodes, duplicate names or YAML input."
+  exit 1
 fi
 
-COUNTRY_REFS=""
-COUNTRY_GROUPS=""
-while IFS='@' read -r cnt name regex; do
-  [ -z "$name" ] && continue
-  COUNTRY_FILE=$(mktemp)
-  grep -iE "$regex" "$NORMAL_NODES_FILE" > "$COUNTRY_FILE" || true
-  NODE_REFS=$(ruby_escape_file "$COUNTRY_FILE" | tr -d '\n')
-  NODE_REFS="${NODE_REFS%,}"
-  rm -f "$COUNTRY_FILE"
-  [ -z "$NODE_REFS" ] && continue
-
-  COUNTRY_REFS="${COUNTRY_REFS}\"${name}\","
-  COUNTRY_GROUPS="${COUNTRY_GROUPS}{\"name\"=>\"${name}\",\"type\"=>\"select\",\"proxies\"=>[\"${name}-自动\",${NODE_REFS}]},"
-  COUNTRY_GROUPS="${COUNTRY_GROUPS}{\"name\"=>\"${name}-自动\",\"type\"=>\"url-test\",\"proxies\"=>[${NODE_REFS}],\"url\"=>\"${TEST_URL}\",\"interval\"=>300,\"tolerance\"=>100},"
-done < "$ACTIVE_COUNTRIES_FILE"
-
-OTHER_GROUPS=""
-if [ -s "$OTHER_NODES_FILE" ]; then
-  OTHER_REFS=$(ruby_escape_file "$OTHER_NODES_FILE" | tr -d '\n')
-  OTHER_REFS="${OTHER_REFS%,}"
-  COUNTRY_REFS="${COUNTRY_REFS}\"🌍 其他地区\","
-  OTHER_GROUPS="{\"name\"=>\"🌍 其他地区\",\"type\"=>\"select\",\"proxies\"=>[\"🌍 其他地区-自动\",${OTHER_REFS}]},"
-  OTHER_GROUPS="${OTHER_GROUPS}{\"name\"=>\"🌍 其他地区-自动\",\"type\"=>\"url-test\",\"proxies\"=>[${OTHER_REFS}],\"url\"=>\"${TEST_URL}\",\"interval\"=>300,\"tolerance\"=>100},"
+if [ -n "$PRIVATE_PROXIES" ]; then
+  ruby_arr_head_add_file "$CONFIG_FILE" "['proxies']" "$PRIVATE_PROXIES" "['proxies']"
 fi
-
-TOP_REFS="${SELF_TOP_REF}${COUNTRY_REFS}"
-APP_REFS="${SELF_APP_REF}${COUNTRY_REFS}"
-
-# ============ 6. 组装 proxy-groups ============
-GROUPS=$(cat << EOF_GROUPS | oneliner
-[
-{"name"=>"Proxies","type"=>"select","proxies"=>[${TOP_REFS}]},
-{"name"=>"AI","type"=>"select","proxies"=>[${AI_PREFIX}"Proxies","🎯Direct",${COUNTRY_REFS}]},
-{"name"=>"Netflix","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"HBO","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"DisneyPlus","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"YouTube","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"Bahamut","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"Bilibili","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"MyTVSuper","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"Telegram","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"Crypto","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"Steam","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"Epic","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"Xbox","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"PlayStation","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"Microsoft","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"Scholar","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"Apple","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"Google","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"Tiktok","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-{"name"=>"🎯Direct","type"=>"select","proxies"=>["DIRECT","Proxies"]},
-{"name"=>"✈️Final","type"=>"select","proxies"=>["Proxies","🎯Direct",${APP_REFS}]},
-${SELF_GROUPS}${COUNTRY_GROUPS}${OTHER_GROUPS}
-]
-EOF_GROUPS
-)
-ruby_edit "$CONFIG_FILE" "['proxy-groups']" "$GROUPS"
+ruby_merge_hash "$CONFIG_FILE" "['rule-providers']" "$RPS"
+ruby_edit "$CONFIG_FILE" "['proxy-groups']" "$GROUPS_RB"
 
 # ============ 7. 重写 rules ============
 # DST-PORT,123 直连防 NTP 误命中 AI 组（Vultr ASN 20473）导致时钟漂移；
@@ -302,7 +269,7 @@ RULES=$(cat << 'EOF_RULES' | oneliner
 "RULE-SET,provider_1,Scholar",
 "RULE-SET,provider_2,MyTVSuper",
 "RULE-SET,provider_3,Crypto",
-"RULE-SET,provider_4,AI",
+REPL_AI
 "RULE-SET,provider_5,Google",
 "RULE-SET,provider_6,YouTube",
 "RULE-SET,provider_7,🎯Direct",
@@ -360,6 +327,7 @@ RULES=$(cat << 'EOF_RULES' | oneliner
 ]
 EOF_RULES
 )
+RULES=$(printf '%s' "$RULES" | sed "s|REPL_AI|${AI_RULES}|")
 ruby_edit "$CONFIG_FILE" "['rules']" "$RULES"
 
 # ============ 8. 重构 DNS（去自循环 + 国内外分流）与 Sniffer 覆盖 ============
@@ -374,8 +342,5 @@ ruby_edit "$CONFIG_FILE" "['dns']['nameserver-policy']" "{'geosite:cn,private,ap
 ruby_edit "$CONFIG_FILE" "['sniffer']['override-destination']" "true"
 ruby_edit "$CONFIG_FILE" "['sniffer']['sniff']['HTTP']['override-destination']" "true"
 
-rm -f "$NODE_NAMES_FILE" "$NORMAL_NODES_FILE" "$SELF_INDEX_FILE" "$SELF_NODES_FILE" \
-      "$SELF_MACHINES_FILE" "$ACTIVE_COUNTRIES_FILE" "$OTHER_NODES_FILE" \
-      /tmp/myrules_country_table
 LOG_TIP "MyRules Custom Overwrite Complete."
 exit 0

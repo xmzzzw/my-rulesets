@@ -4,11 +4,12 @@
 
 ## 1. 前端必须看到的结构
 
-存在多个自建机器时，策略组顺序固定为：
+以下为默认模式，多机器时的分组顺序为：
 
 ```text
-AI                    Selector
 Proxies               Selector
+AI                    Selector
+...其他应用组
 🎯Direct              Selector
 ✈️Final               Selector
 
@@ -119,7 +120,7 @@ Lisa | LAX-01 | HY2
 
 是 `url-test`，也直接引用真实协议节点。
 
-## 4. 应用策略
+## 4. 默认应用策略
 
 存在自建节点时：
 
@@ -199,7 +200,40 @@ Google / Telegram / Crypto / ...
 
 公开仓库只保存**命名合同、分组逻辑和无秘密的合成测试 fixture**。
 
-## 9. AI 固定出口建议
+## 9. AI 专用模式
+
+此模式由使用者显式开启，覆盖第 3.3 节的机器组选项顺序及第 4 节的默认出口。机器名称及国家分组的隔离规则不变。
+
+| 选择器 | 初始选择 | 可手动切换 |
+|---|---|---|
+| `Proxies` | 首个机场国家组，只有零散节点时使用其他地区 | 其他国家组、自建总组 |
+| `AI` | 首台自建机器，无自建时跟随 Proxies | 所有机器、自建总组、Proxies、直连、国家组 |
+| `AI · <服务>` | AI | AI 组内的选项、任一真实协议节点 |
+| `🖥 Provider · Machine` | 本机首个 Trojan，无 Trojan 时选本机首个节点 | 本机自动、TCP 自动、QUIC 自动和真实节点 |
+| 普通应用及 `✈️Final` | Proxies | 延续原有选项 |
+
+服务按 OpenAI、Claude、Gemini、Grok、Perplexity、Coding、Other 排列。独立规则 `AI_<服务>.list` 替换旧聚合规则，位于通用 Google、Microsoft、Twitter 规则之前。未开启时仍用原来的 `nexitallyy_Extra_AI.list`。
+
+以下是命名示例。服务端版本和加密算法仍须在真实节点的配置字段里声明。
+
+```text
+DMIT | LAX-01 | Trojan
+DMIT | LAX-01 | AnyTLS
+DMIT | LAX-01 | HY2
+DMIT | LAX-01 | VLESS
+DMIT | LAX-01 | SS 2022
+DMIT | LAX-01 | Snell v5
+DMIT | LAX-01 | TUIC v5
+```
+
+- 协议段按首个单词识别，另支持 `SS2022`、`Snell5`、`Snell-v5`、`TUIC-v5`、`VLESS-REALITY`。
+- 机器内 `-TCP 自动` 只测试 Trojan、AnyTLS、SS、Snell、VLESS。这里按代理连接方式分类，SS 等协议仍可转发 UDP。
+- 机器内 `-QUIC 自动` 只测试 HY2、TUIC。没有对应节点时省略空组。各自动组均直接测速真实节点。
+- 节点按输入顺序确定首台机器。把预期默认机器放在私有文件首位，保持名字唯一。转换器与 OpenClash 均先合并私有文件中的节点。
+- 仅有自建、缺少机场时，`Proxies` 首项为 `REJECT`，避免把非 AI 流量自动送到 VPS。选择器顺序只决定首次加载的默认值，客户端缓存的选择须单独核验。
+- OpenClash 开关已启用但本地节点文件缺失、为空或无效时，覆写脚本在记录变更前返回失败。部署前先预检并保留旧配置。
+
+## 10. AI 固定出口建议
 
 `🏠 自建节点-自动` 可以跨机器切换，因此公网出口 IP 可能变化。
 

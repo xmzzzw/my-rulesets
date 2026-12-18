@@ -17,10 +17,19 @@
 // ============================================================
 function main(config, profileName) {
   const nodes = config.proxies || [];
+  // Local profile flag, removed before handing the document to Mihomo.
+  const dedicated = config['myrules-ai-dedicated'] === true ||
+    !!(profileName && profileName.aiDedicated === true);
+  delete config['myrules-ai-dedicated'];
+  const services = ['OpenAI', 'Claude', 'Gemini', 'Grok', 'Perplexity', 'Coding', 'Other'];
+  const transports = {
+    TCP: ['trojan', 'anytls', 'vless', 'vless-reality', 'ss', 'ss2022', 'snell', 'snell5', 'snell-v5'],
+    QUIC: ['hy2', 'hysteria2', 'tuic', 'tuic-v5']
+  };
 
   const PSEUDO_NODE_RE = /Traffic|Expire|流量|到期|剩余|套餐|官网|订阅|^Panel|^www\.|creamdata\.xyz|节点|主页/i;
   const SELF_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-  const SELF_PROTOCOL_RE = /^(?:ss|ssr|trojan|anytls|vmess|vless|hysteria2|hysteria|hy2|tuic|wireguard|snell|http|socks5)(?:\s|$)/i;
+  const SELF_PROTOCOL_RE = /^(?:ss|ssr|trojan|anytls|vmess|vless|hysteria2|hysteria|hy2|tuic|wireguard|snell|http|socks5|ss2022|snell5|snell-v5|tuic-v5|vless-reality)(?:\s|$)/i;
   const SELF_GROUP = '🏠 自建节点';
   const SELF_AUTO = '🏠 自建节点-自动';
   const TEST_URL = 'https://www.gstatic.com/generate_204';
@@ -110,9 +119,11 @@ function main(config, profileName) {
           machine: self.machine,
           groupName: self.groupName,
           autoName: self.autoName,
+          tokens: new Map(),
           nodes: []
         });
       }
+      machineMap.get(key).tokens.set(name, self.protocol.split(/\s+/)[0].toLowerCase());
       machineMap.get(key).nodes.push(name);
       continue;
     }
@@ -145,7 +156,11 @@ function main(config, profileName) {
 
   const machines = Array.from(machineMap.values());
   const hasSelfHosted = selfHostedNodes.length > 0;
-  const routeGroups = (hasSelfHosted ? [SELF_GROUP] : []).concat(countryGroupNames);
+  const machineGroupNames = machines.map(machine => machine.groupName);
+  const selfRef = hasSelfHosted ? [SELF_GROUP] : [];
+  const routeGroups = dedicated
+    ? (countryGroupNames.length ? countryGroupNames : ['REJECT']).concat(selfRef)
+    : selfRef.concat(countryGroupNames);
   const groups = [];
 
   groups.push({ name: 'Proxies', type: 'select', proxies: routeGroups });
@@ -158,6 +173,17 @@ function main(config, profileName) {
 
   for (const app of appGroups) {
     let members;
+    if (app === 'AI' && dedicated) {
+      members = machineGroupNames.concat(selfRef, ['Proxies', '🎯Direct'], countryGroupNames);
+      groups.push({ name: app, type: 'select', proxies: members });
+      for (const service of services) {
+        groups.push({
+          name: `AI · ${service}`, type: 'select',
+          proxies: ['AI'].concat(members, selfHostedNodes)
+        });
+      }
+      continue;
+    }
     if (app === 'AI' && hasSelfHosted) {
       members = [SELF_GROUP, 'Proxies', '🎯Direct'].concat(countryGroupNames);
     } else {
@@ -175,7 +201,6 @@ function main(config, profileName) {
 
   // Self-hosted V2：只暴露「总组 + 机器组」，Provider 不单独占一层。
   if (hasSelfHosted) {
-    const machineGroupNames = machines.map(machine => machine.groupName);
     groups.push({
       name: SELF_GROUP,
       type: 'select',
@@ -191,19 +216,20 @@ function main(config, profileName) {
     });
 
     for (const machine of machines) {
-      groups.push({
-        name: machine.groupName,
-        type: 'select',
-        proxies: [machine.autoName].concat(machine.nodes)
-      });
-      groups.push({
-        name: machine.autoName,
-        type: 'url-test',
-        proxies: machine.nodes,
-        url: TEST_URL,
-        interval: 300,
-        tolerance: 100
-      });
+      const tests = new Map([[machine.autoName, machine.nodes]]);
+      let choices = [machine.autoName].concat(machine.nodes);
+      if (dedicated) {
+        for (const [kind, tokens] of Object.entries(transports)) {
+          const members = machine.nodes.filter(n => tokens.includes(machine.tokens.get(n)));
+          if (members.length) tests.set(`${machine.groupName}-${kind} 自动`, members);
+        }
+        const first = machine.nodes.find(n => machine.tokens.get(n) === 'trojan') || machine.nodes[0];
+        choices = [first].concat(Array.from(tests.keys()), machine.nodes.filter(n => n !== first));
+      }
+      groups.push({ name: machine.groupName, type: 'select', proxies: choices });
+      for (const [name, proxies] of tests) {
+        groups.push({ name, type: 'url-test', proxies, url: TEST_URL, interval: 300, tolerance: 100 });
+      }
     }
   }
 
@@ -292,8 +318,7 @@ function main(config, profileName) {
     'bdurl.net'
   ];
 
-  ruleSets.forEach(([file, policy], idx) => {
-    const providerName = `provider_${idx}`;
+  function addRuleSet(providerName, file, policy) {
     ruleProviders[providerName] = {
       type: 'http',
       behavior: 'classical',
@@ -308,6 +333,14 @@ function main(config, profileName) {
       }
     }
     rules.push(`RULE-SET,${providerName},${policy}`);
+  }
+
+  ruleSets.forEach(([file, policy], idx) => {
+    if (dedicated && policy === 'AI') {
+      services.forEach(service => addRuleSet(`ai_${service}`, `AI_${service}.list`, `AI · ${service}`));
+    } else {
+      addRuleSet(`provider_${idx}`, file, policy);
+    }
   });
 
   rules.push('GEOIP,CN,🎯Direct,no-resolve');
