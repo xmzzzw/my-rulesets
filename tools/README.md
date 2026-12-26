@@ -14,6 +14,8 @@ Mihomo 用 `default-selected`、sing-box 用 `default` 单独指定初始选择�
 
 `convert.py` 把节点配置转换成 my-rulesets 的 Surge / Clash 策略。
 
+将生成的 Clash 配置导入 Clash Verge Rev 后，在代理页[检查新机器组的位置和原手选](../OVERWRITE.md#新增自建节点后检查策略组顺序)。
+
 ## 用法
 
 ```bash
