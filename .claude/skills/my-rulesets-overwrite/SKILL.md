@@ -215,7 +215,7 @@ python3 -m unittest tests/test_self_hosted_policy.py -v
 ## 客户端刷新注意
 
 - FlClash 外部获取可能是一次性快照，GitHub 更新后需要重新获取。
-- Clash Verge 脚本 profile 通常是本地文件，需要同步。
+- Clash Verge Rev 逐份同步订阅绑定的本地脚本。新增机器后，[重新应用订阅并核对代理页](../../../OVERWRITE.md#新增自建节点后检查策略组顺序)。仅重载 Mihomo 可能使新组排到末尾，必要时完整退出并重启客户端。
 - OpenClash 需要部署到软路由、触发完整覆写、重启后检查实际运行配置。
 - 没有设备权限时，只能报告 GitHub 已完成，不能声称真实设备已更新。
 

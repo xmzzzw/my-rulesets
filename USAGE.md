@@ -75,6 +75,8 @@ overwrite_script.js
 
 Self-hosted 节点必须已经存在于传入配置的 `proxies` 中；脚本只做识别和分组，不保存你的 VPS 凭据。
 
+在 Clash Verge Rev 中添加机器后，重新应用当前订阅，打开代理页核对新机器的位置。若新组出现在地区组之后，参见[新策略组排在末尾的处理方法](OVERWRITE.md#新增自建节点后检查策略组顺序)。
+
 ## 4. OpenClash
 
 使用：

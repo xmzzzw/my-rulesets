@@ -42,6 +42,8 @@ AI                    Selector
 
 这里**不生成 Provider 独立策略层**。`Provider + Machine-ID` 被压平为一个机器策略组，例如 `🖥 DMIT · LAX-01`。
 
+新增机器按输入中首次出现的顺序排列，每台机器及其自动组相邻，全部位于地区组之前。Windows 部署时还要在代理页[核对 Clash Verge 的实际显示顺序](OVERWRITE.md#新增自建节点后检查策略组顺序)。
+
 ## 2. 节点命名合同
 
 真实自建代理节点必须命名为：

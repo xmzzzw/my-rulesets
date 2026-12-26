@@ -11,6 +11,7 @@ Mihomo 用 `default-selected`、sing-box 用 `default` 单独指定初始选择�
 - [Surge Mac 安全刷新](SURGE_REFRESH.md)提供原生动态引用和本机校验后重新生成两种方式。使用本地地址文件可避免把订阅 URL 写进命令历史。
 - [扩展客户端](CLIENTS.md)覆盖 Stash、Stash 覆写、Loon、Shadowrocket、Quantumult X 和 sing-box，列明各自的刷新边界。
 - [覆写部署](OVERWRITE.md)说明如何保留机场源、注入本机私有节点并验证订阅更新。
+- [Clash Verge 新机器组跑到列表末尾](OVERWRITE.md#新增自建节点后检查策略组顺序)时，检查客户端是否仍在使用旧的策略组顺序。
 
 一套「**节点来源与规则/策略解耦**」的多平台代理分流方案。机场订阅负责动态节点，自建 VPS 负责稳定固定出口，本仓库负责统一策略、规则与客户端覆写。
 

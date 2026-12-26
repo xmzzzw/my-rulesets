@@ -175,7 +175,7 @@ python3 -m py_compile tools/convert.py
 python3 -m unittest tests/test_self_hosted_policy.py -v
 ```
 
-再用合成配置生成 Surge 与 Clash，确认策略组顺序。
+再用合成配置生成 Surge 与 Clash，确认策略组顺序。部署到 Clash Verge Rev 时，另按[新增节点验收步骤](../../../OVERWRITE.md#新增自建节点后检查策略组顺序)核对界面顺序与原手选。无法查看窗口时注明界面未验证。
 
 ## 安全
 
