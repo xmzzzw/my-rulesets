@@ -473,12 +473,13 @@ def rule_sources(ai_dedicated):
 
 
 RULE_BASE = 'https://raw.githubusercontent.com/xmzzzw/my-rulesets/main/'
-FAST_LISTS = {'AppDirect.list', 'AppCrypto.list', 'nexitallyy_Extra_Crypto.list', 'blackmatrix7_WeChat.list'}
+RULE_REFRESH_SECONDS = 12 * 60 * 60
 SURGE_UA_LISTS = {'HotKids_Netflix.list', 'HotKids_HBO_Max.list', 'HotKids_Bilibili.list', 'blackmatrix7_WeChat.list'}
 
 
 def refresh_interval(filename):
-    return 1800 if filename in FAST_LISTS else 21600
+    """Keep the filename argument for callers that render one provider at a time."""
+    return RULE_REFRESH_SECONDS
 
 
 def live_sources(ai_dedicated):

@@ -166,17 +166,17 @@ Surge 与 Mihomo 会优先识别本机应用和 Bybit 备用域名。网关只�
 
 | 修改目标 | 生效文件 | 请求间隔 |
 | --- | --- | --- |
-| Crypto 域名及地址 | [Crypto](clash/nexitallyy_Extra_Crypto.list) | 30 分钟 |
-| 微信域名及专用网段 | [微信](clash/blackmatrix7_WeChat.list) | 30 分钟 |
-| 优先直连的应用 | [AppDirect](clash/AppDirect.list) | 30 分钟 |
-| Crypto 应用及精确 UDP 条件 | [Mihomo](clash/AppCrypto.list) 与 [Surge](surge/AppCrypto.list) 按各自语法维护 | 30 分钟 |
-| 抖音直连、AI 和其他业务 | [DouyinDirect](clash/DouyinDirect.list) 及 [其余列表](clash/) | 6 小时 |
-| Surge 特有 User-Agent 和微信数字地址匹配 | [surge/](surge/) 的 4 份补充清单 | 微信 30 分钟，其余 6 小时 |
+| Crypto 域名及地址 | [Crypto](clash/nexitallyy_Extra_Crypto.list) | 12 小时 |
+| 微信域名及专用网段 | [微信](clash/blackmatrix7_WeChat.list) | 12 小时 |
+| 优先直连的应用 | [AppDirect](clash/AppDirect.list) | 12 小时 |
+| Crypto 应用及精确 UDP 条件 | [Mihomo](clash/AppCrypto.list) 与 [Surge](surge/AppCrypto.list) 按各自语法维护 | 12 小时 |
+| 抖音直连、AI 和其他业务 | [DouyinDirect](clash/DouyinDirect.list) 及 [其余列表](clash/) | 12 小时 |
+| Surge 特有 User-Agent 和微信数字地址匹配 | [surge/](surge/) 的 4 份补充清单 | 12 小时 |
 
-设备会在运行中自行检查，GitHub 缓存、操作系统调度和网络可能延迟更新。手机 VPN 关闭、休眠或离线时不保证定时执行，恢复服务后检查。测试时查看对应资源的更新时间、条数和新连接的实际命中。若发布错误，在 GitHub 回退对应提交，等待下一次拉取。列表未加载时先查客户端到 raw.githubusercontent.com 的连通性。
+所有远程规则的自动刷新周期统一为 12 小时（43200 秒）。需要立即生效时，可在客户端手动刷新对应的规则资源。GitHub 缓存、操作系统调度和网络可能延迟更新。手机 VPN 关闭、休眠或离线时不保证定时执行，恢复服务后检查。测试时查看对应资源的更新时间、条数和新连接的实际命中。若发布错误，在 GitHub 回退对应提交，等待下一次拉取。列表未加载时先查客户端到 raw.githubusercontent.com 的连通性。
 
 策略组、列表顺序、刷新周期、DNS 及本地网络例外仍由设备配置管理。修改这些结构需更新配置。客户端只加载文本条件，绝不从远端执行覆写脚本。旧快照需要迁移一次。扩展客户端的导出方式见 [CLIENTS.md](CLIENTS.md)。
 
 ## 规则审计
 
-每月运行一次 [只读审计](tools/README.md#审计上游差异)。上游变化须先检查应用归属、共享网络和前置例外，再通过测试后合并。现有主动取舍包括微信去除共享 ASN、抖音与 TikTok 分开、Telegram 按[服务方公布的网段](https://core.telegram.org/resources/cidr.txt)维护。YouTube 优先于 Google，AI 专用组保持更高优先级。客户端的规则检查和节点健康测试独立配置。
+可按需运行[只读审计](tools/README.md#审计上游差异)。上游变化须先检查应用归属、共享网络和前置例外，再通过测试后合并。现有主动取舍包括微信去除共享 ASN、抖音与 TikTok 分开、Telegram 按[服务方公布的网段](https://core.telegram.org/resources/cidr.txt)维护。YouTube 优先于 Google，AI 专用组保持更高优先级。客户端的规则检查和节点健康测试独立配置。

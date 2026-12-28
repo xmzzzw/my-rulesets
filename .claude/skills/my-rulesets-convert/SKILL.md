@@ -183,6 +183,6 @@ python3 -m unittest tests/test_self_hosted_policy.py -v
 
 ## Bybit 与微信
 
-检查 GitHub main 的共用 clash/ 和 Surge 专用 surge/ 规则源、应用与微信及 Crypto 1800 秒间隔和其余 21600 秒间隔。生成 Surge 或 Mihomo 配置后，检查 Bybit 中继只匹配指定的 IP、UDP 和目的端口。保留微信专用规则与 🎯Direct 的选择，不用云厂商 ASN 标识微信。
+检查 GitHub main 的共用 clash/ 和 Surge 专用 surge/ 规则源，确认每份清单更新间隔均为 43200 秒。生成 Surge 或 Mihomo 配置后，检查 Bybit 中继只匹配指定的 IP、UDP 和目的端口。保留微信专用规则与 🎯Direct 的选择，不用云厂商 ASN 标识微信。
 
-更新列表前用 tools/audit_rules.py 核查重叠和宽范围条件。保持六小时的普通规则刷新周期、YouTube 优先和稳定的 provider 编号。网关本地限定来源的业务规则优先于公共清单。
+更新列表前用 tools/audit_rules.py 核查重叠和宽范围条件。保持所有规则每 12 小时自动刷新、允许手动更新、YouTube 优先和稳定的 provider 编号。网关本地限定来源的业务规则优先于公共清单。

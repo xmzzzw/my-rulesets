@@ -366,7 +366,7 @@ function main(config, profileName) {
       format: 'text',
       url: ruleSetUrl + file,
       path: `./providers/${file}`,
-      interval: ['provider_app_direct', 'provider_app_crypto', 'provider_3', 'provider_31'].includes(providerName) ? 1800 : 21600
+      interval: 43200
     };
     rules.push(`RULE-SET,${providerName},${policy}`);
   }

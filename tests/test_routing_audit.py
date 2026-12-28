@@ -62,11 +62,11 @@ class AuditTests(unittest.TestCase):
             rows = list(convert.live_sources(dedicated))
             names = [k for k, _, _ in rows]
             self.assertLess(names.index('provider_6'), names.index('provider_5'))
-            self.assertEqual([k for k, f, _ in rows if convert.refresh_interval(f) == 1800],
-                             ['provider_app_direct', 'provider_app_crypto', 'provider_3', 'provider_31'])
-            self.assertEqual({convert.refresh_interval(f) for _, f, _ in rows}, {1800, 21600})
-            surge = convert.build_rules(dedicated)
-            self.assertEqual(sum('update-interval=1800' in row for row in surge), 5)
+            self.assertEqual({convert.refresh_interval(f) for _, f, _ in rows}, {43200})
+            surge = [r for r in convert.build_rules(dedicated) if r.startswith('RULE-SET,')]
+            self.assertEqual(len(surge), 45 if dedicated else 39)
+            for rule in surge:
+                self.assertTrue(rule.endswith(',update-interval=43200'), rule)
 
     def test_read_only_audit(self):
         output = audit.inspect([('a', 'A', ['DOMAIN-SUFFIX,hk', 'IP-CIDR,10.0.0.0/8']),
