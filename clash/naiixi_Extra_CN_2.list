@@ -8,7 +8,6 @@ DOMAIN,images-cn.ssl-images-amazon.com
 DOMAIN,ip.istatmenus.app
 DOMAIN,kc.kexinshe.com
 DOMAIN,ntservicepack.microsoft.com
-DOMAIN,origin-a.akamaihd.ne
 DOMAIN,origin-a.akamaihd.net
 DOMAIN,sms.imagetasks.com
 DOMAIN,steamcommunity-a.akamaihd.net
@@ -387,7 +386,6 @@ DOMAIN-SUFFIX,alimebot.com
 DOMAIN-SUFFIX,alimei.com
 DOMAIN-SUFFIX,alipan.com
 DOMAIN-SUFFIX,alipay.com
-DOMAIN-SUFFIX,alipay.hk
 DOMAIN-SUFFIX,alipaydns.com
 DOMAIN-SUFFIX,alipaylog.com
 DOMAIN-SUFFIX,alipaymo.com
@@ -2987,7 +2985,6 @@ DOMAIN-SUFFIX,tencent-cloud.net
 DOMAIN-SUFFIX,tencent-gcloud.com
 DOMAIN-SUFFIX,tencent.co.id
 DOMAIN-SUFFIX,tencent.com
-DOMAIN-SUFFIX,tencent.com.hk
 DOMAIN-SUFFIX,tencent.design
 DOMAIN-SUFFIX,tencent.net
 DOMAIN-SUFFIX,tencentapps.com
@@ -3702,7 +3699,6 @@ IP-CIDR,101.32.118.0/23,no-resolve
 IP-CIDR,101.32.96.0/20,no-resolve
 IP-CIDR,119.28.28.28/32,no-resolve
 IP-CIDR,120.195.181.180/32,no-resolve
-IP-CIDR,129.226.0.0/16,no-resolve
 IP-CIDR,182.254.116.0/24,no-resolve
 IP-CIDR,183.128.0.0/11,no-resolve
 IP-CIDR,183.131.48.0/20,no-resolve

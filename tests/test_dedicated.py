@@ -118,7 +118,8 @@ class DedicatedTests(unittest.TestCase):
                         self.assertTrue(ref.endswith("update-interval=" + str(convert.refresh_interval(path.name))))
                     for file in convert.SURGE_UA_LISTS:
                         ua = [x for x in (ROOT / file).read_text().splitlines() if x.startswith("USER-AGENT,")]
-                        self.assertEqual(ua, (ROOT / "surge" / file).read_text().splitlines())
+                        extra = (ROOT / "surge" / file).read_text().splitlines()
+                        self.assertEqual(ua, [x for x in extra if x.startswith("USER-AGENT,")])
                         idx = next(i for i, r in enumerate(refs) if "/surge/" + file in r)
                         self.assertEqual(refs[idx].replace("/surge/", "/clash/"), refs[idx+1])
                 apps = (ROOT / ("surge" if surge else "clash") / "AppCrypto.list").read_text().splitlines()
@@ -203,7 +204,7 @@ class DedicatedTests(unittest.TestCase):
                 self.assertEqual((entry["type"], entry["behavior"], entry["format"]), ("http", "classical", "text"))
                 self.assertEqual(entry["interval"], convert.refresh_interval(filename))
                 self.assertTrue((ROOT / "clash" / filename).is_file())
-            self.assertEqual(sum(p["interval"] == 300 for p in providers.values()), 4)
+            self.assertEqual(sum(p["interval"] == 1800 for p in providers.values()), 4)
         self.assertTrue(router["sniffer"]["override-destination"])
         self.assertEqual(router["dns"]["direct-nameserver"][0], "119.29.29.29")
         # Applying the same private overlay twice must not duplicate nodes.

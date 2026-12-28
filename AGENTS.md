@@ -351,3 +351,7 @@ Canonical 数据模型可以知道 Provider/Machine/Protocol 三个字段，但�
 ## 分流回归
 
 修改 Bybit 或微信规则时，优先编辑 clash/ 共享清单。组合条件同时核对 surge/ 的语法，根目录为旧版兼容。检查三种生成入口及 tests/test_dedicated.py。验证中继的协议、IP 和端口组合，并以同 IP 其他端口、同端口其他 IP 和微信域名作为反例。
+
+## 定期核查
+
+使用 python3 tools/audit_rules.py --online 对照公开来源。不要按上游全量覆盖。优先核查已有本地排除项和请求归属，保持 provider 原编号、YouTube 在 Google 前、规则间隔 1800 或 21600 秒。发布前在隔离副本断言限定来源的网关例外、分组成员和健康检查未变。
