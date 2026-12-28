@@ -104,21 +104,41 @@ class DedicatedTests(unittest.TestCase):
             self.assertEqual(clients[0], clients[1])
             self.assertEqual(clients[0], clients[2])
             for surge, rules in ((False, clients[0]), (True, convert.build_rules(dedicated))):
-                prefix = rules[:next(i for i, r in enumerate(rules) if r.startswith("RULE-SET,"))]
-                for name in domains:
-                    self.assertIn("DOMAIN-SUFFIX," + name + ",Crypto", prefix)
+                refs = [r for r in rules if r.startswith("RULE-SET,")]
+                self.assertEqual(len(refs), (41 if dedicated else 35) + (4 if surge else 0))
+                self.assertFalse(any("51051" in r or "bybit" in r.lower() or "snssdk" in r for r in rules))
+                self.assertIn("/clash/AppDirect.list,🎯Direct" if surge else "provider_app_direct,🎯Direct", refs[0])
+                self.assertIn("/surge/AppCrypto.list,Crypto,no-resolve" if surge else "provider_app_crypto,Crypto", refs[1])
+                if surge:
+                    for ref in refs:
+                        url = ref.split(",")[1]
+                        self.assertTrue(url.startswith(convert.RULE_BASE))
+                        path = ROOT / url[len(convert.RULE_BASE):]
+                        self.assertTrue(path.is_file())
+                        self.assertTrue(ref.endswith("update-interval=" + str(convert.refresh_interval(path.name))))
+                    for file in convert.SURGE_UA_LISTS:
+                        ua = [x for x in (ROOT / file).read_text().splitlines() if x.startswith("USER-AGENT,")]
+                        self.assertEqual(ua, (ROOT / "surge" / file).read_text().splitlines())
+                        idx = next(i for i, r in enumerate(refs) if "/surge/" + file in r)
+                        self.assertEqual(refs[idx].replace("/surge/", "/clash/"), refs[idx+1])
+                apps = (ROOT / ("surge" if surge else "clash") / "AppCrypto.list").read_text().splitlines()
+                wx = (ROOT / "clash/AppDirect.list").read_text().splitlines()
+                self.assertIn("PROCESS-NAME,WeChat", wx)
+                self.assertIn("PROCESS-NAME,com.tencent.mm", wx)
+                self.assertIn("PROCESS-NAME,Bybit", apps)
                 if not surge:
-                    self.assertIn("PROCESS-NAME,com.bybit.app,Crypto", prefix)
-                    self.assertIn("PROCESS-NAME,com.tencent.mm,🎯Direct", prefix)
-                self.assertIn("PROCESS-NAME,WeChat,🎯Direct", prefix)
-                self.assertFalse(any("132203" in r or r.startswith("IP-CIDR,43.") for r in prefix))
-                relay, = [r for r in prefix if "51051" in r]
+                    self.assertIn("PROCESS-NAME,com.bybit.app", apps)
+                self.assertFalse(any("132203" in r or r.startswith("IP-CIDR,43.") for r in apps + wx))
+                relay, = [r for r in apps if "51051" in r]
                 self.assertIn("(PROTOCOL,UDP),(DEST-PORT,51051-51052)" if surge else
                               "(NETWORK,UDP),(DST-PORT,51051-51052)", relay)
-                self.assertTrue(relay.endswith(",Crypto,no-resolve" if surge else ",Crypto"))
+                self.assertTrue(relay.endswith("))))"))
                 self.assertEqual(relay.count("IP-CIDR,"), 3)
                 for ip in ("43.135.121.179", "43.154.61.67", "43.160.158.108"):
                     self.assertIn(f"(IP-CIDR,{ip}/32" + (")" if surge else ",no-resolve)"), relay)
+        direct = (ROOT / "clash/DouyinDirect.list").read_text().splitlines()
+        self.assertIn("DOMAIN-SUFFIX,snssdk.com", direct)
+        self.assertIn("DOMAIN-SUFFIX,bytedapm.com", direct)
 
     def test_conversion(self):
         self.assertEqual(len(self.proxies), 7)
@@ -173,12 +193,17 @@ class DedicatedTests(unittest.TestCase):
             self.assertEqual(defaults["AI"], MACHINE)
             self.assertEqual(defaults["AI · Claude"], "AI")
             providers = client["rule-providers"]
-            self.assertEqual(len(providers), 38)
+            self.assertEqual(len(providers), 41)
             self.assertNotIn("provider_4", providers)
             rule_order = [r for r in client["rules"] if r.startswith("RULE-SET,")]
-            for rule, (provider, filename, policy) in zip(rule_order, convert.rule_sources(True)):
+            for rule, (provider, filename, policy) in zip(rule_order, convert.live_sources(True), strict=True):
                 self.assertEqual(rule, f"RULE-SET,{provider},{policy}")
-                self.assertTrue(providers[provider]["url"].endswith("/clash/" + filename))
+                entry = providers[provider]
+                self.assertEqual(entry["url"], convert.RULE_BASE + "clash/" + filename)
+                self.assertEqual((entry["type"], entry["behavior"], entry["format"]), ("http", "classical", "text"))
+                self.assertEqual(entry["interval"], convert.refresh_interval(filename))
+                self.assertTrue((ROOT / "clash" / filename).is_file())
+            self.assertEqual(sum(p["interval"] == 300 for p in providers.values()), 4)
         self.assertTrue(router["sniffer"]["override-destination"])
         self.assertEqual(router["dns"]["direct-nameserver"][0], "119.29.29.29")
         # Applying the same private overlay twice must not duplicate nodes.
@@ -279,7 +304,7 @@ class DedicatedTests(unittest.TestCase):
             self.assertNotIn("🇺🇸 美国", refreshed)
             self.assertEqual(refreshed["AI"][:2], ["Proxies", MACHINE])
             self.assertEqual(refreshed["AI · Claude"][:2], ["Proxies", self.proxies[2]["name"]])
-            self.assertEqual(len(client["rule-providers"]), 38)
+            self.assertEqual(len(client["rule-providers"]), 41)
         for bad in ({"YouTube": "Proxies"}, {"AI": "AI"}, {"AI · Claude": "missing"}):
             with self.assertRaises(ValueError):
                 convert.build_policy_groups(self.nodes, ai_dedicated=True, ai_preferences=bad)
@@ -343,7 +368,7 @@ class DedicatedTests(unittest.TestCase):
 
     def test_legacy_preview_and_invalid_inputs(self):
         old = preview(self.source)
-        self.assertEqual(len(old["rule-providers"]), 32)
+        self.assertEqual(len(old["rule-providers"]), 35)
         self.assertIn("RULE-SET,provider_4,AI", old["rules"])
         self.assertNotIn("🏠 自建节点", [g["name"] for g in old["proxy-groups"]])
         for bad in ([], [{"name": "not private", "password": "canary"}],

@@ -13,12 +13,12 @@ grep -q '"DST-PORT,123,🎯Direct"' "$SCRIPT"
 grep -q "proxy-server-nameserver" "$SCRIPT"
 grep -q "override-destination" "$SCRIPT"
 grep -q '印度(\[^尼\]|\$)' "$SCRIPT"
-grep -q '"DOMAIN-SUFFIX,snssdk.com,🎯Direct"' "$SCRIPT"
+grep -q '"RULE-SET,provider_douyin,🎯Direct"' "$SCRIPT"
 grep -q "'+\.snssdk\.com'" "$SCRIPT"
 
-snssdk_line=$(grep -n '"DOMAIN-SUFFIX,snssdk.com,🎯Direct"' "$SCRIPT" | head -n 1 | cut -d: -f1)
+douyin_line=$(grep -n '"RULE-SET,provider_douyin,🎯Direct"' "$SCRIPT" | head -n 1 | cut -d: -f1)
 tiktok_line=$(grep -n '"RULE-SET,provider_24,Tiktok"' "$SCRIPT" | head -n 1 | cut -d: -f1)
-if [ "$snssdk_line" -ge "$tiktok_line" ]; then
+if [ "$douyin_line" -ge "$tiktok_line" ]; then
   echo "snssdk.com direct rule must precede Tiktok rule" >&2
   exit 1
 fi

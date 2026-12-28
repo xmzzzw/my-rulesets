@@ -183,4 +183,4 @@ python3 -m unittest tests/test_self_hosted_policy.py -v
 
 ## Bybit 与微信
 
-生成 Surge 或 Mihomo 配置后，检查 Bybit 中继只匹配指定的 IP、UDP 和目的端口。保留微信专用规则与 🎯Direct 的选择，不用云厂商 ASN 标识微信。
+检查 GitHub main 的共用 clash/ 和 Surge 专用 surge/ 规则源、应用与微信及 Crypto 300 秒间隔和其余 3600 秒间隔。生成 Surge 或 Mihomo 配置后，检查 Bybit 中继只匹配指定的 IP、UDP 和目的端口。保留微信专用规则与 🎯Direct 的选择，不用云厂商 ASN 标识微信。

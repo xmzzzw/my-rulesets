@@ -37,7 +37,7 @@ class AIListTests(unittest.TestCase):
     def setUpClass(cls):
         cls.rules = []
         for service in EXAMPLES:
-            path = ROOT / f"AI_{service}.list"
+            path = ROOT / "clash" / f"AI_{service}.list"
             for line in path.read_text(encoding="utf-8").splitlines():
                 if line and not line.startswith("#"):
                     cls.rules.append((service, *line.split(",")))
@@ -48,10 +48,10 @@ class AIListTests(unittest.TestCase):
             if host == name or (kind == "DOMAIN-SUFFIX" and host.endswith("." + name))
         ]
 
-    def test_mirrors_and_format(self):
+    def test_legacy_compatibility_and_format(self):
         for service in EXAMPLES:
-            path = ROOT / f"AI_{service}.list"
-            self.assertEqual(path.read_bytes(), (ROOT / "clash" / path.name).read_bytes(), service)
+            path = ROOT / "clash" / f"AI_{service}.list"
+            self.assertTrue((ROOT / path.name).is_file(), service)  # Legacy export path
         for service, kind, name in self.rules:
             self.assertIn(kind, ("DOMAIN", "DOMAIN-SUFFIX"), service)
             self.assertTrue(re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}", name), name)
@@ -67,22 +67,22 @@ class AIListTests(unittest.TestCase):
 
     def test_service_precedence_over_general_rules(self):
         # Replay domain rules in the same file order as the generated profiles.
-        sources = runpy.run_path(str(ROOT / "tools" / "convert.py"))["rule_sources"]
-        for directory in (ROOT, ROOT / "clash"):
-            patterns = []
-            for _, filename, policy in sources(ai_dedicated=True):
-                for line in (directory / filename).read_text(encoding="utf-8").splitlines():
-                    if line.startswith("DOMAIN"):
-                        kind, value, *_ = line.split(",")
-                        patterns.append((kind, value.lower(), policy))
-            for service, _, host in self.rules:
-                first = next((
-                    policy for kind, value, policy in patterns
-                    if host == value
-                    or (kind == "DOMAIN-SUFFIX" and host.endswith("." + value))
-                    or (kind == "DOMAIN-KEYWORD" and value in host)
-                ), None)
-                self.assertEqual(first, f"AI · {service}", (directory, host))
+        sources = runpy.run_path(str(ROOT / "tools" / "convert.py"))["live_sources"]
+        directory = ROOT / "clash"
+        patterns = []
+        for _, filename, policy in sources(ai_dedicated=True):
+            for line in (directory / filename).read_text(encoding="utf-8").splitlines():
+                if line.startswith("DOMAIN"):
+                    kind, value, *_ = line.split(",")
+                    patterns.append((kind, value.lower(), policy))
+        for service, _, host in self.rules:
+            first = next((
+                policy for kind, value, policy in patterns
+                if host == value
+                or (kind == "DOMAIN-SUFFIX" and host.endswith("." + value))
+                or (kind == "DOMAIN-KEYWORD" and value in host)
+            ), None)
+            self.assertEqual(first, f"AI · {service}", (directory, host))
 
     def test_keep_unrelated_and_shared_traffic_out(self):
         for host in (

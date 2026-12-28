@@ -317,7 +317,7 @@ function main(config, profileName) {
     }
   }
   const ruleProviders = {};
-  const ruleSetUrl = 'https://testingcf.jsdelivr.net/gh/xmzzzw/my-rulesets@main/clash/';
+  const ruleSetUrl = 'https://raw.githubusercontent.com/xmzzzw/my-rulesets/main/clash/';
   const ruleSets = [
     ['nexitallyy_Extra_CN_3.list', '🎯Direct'],
     ['blackmatrix7_GlobalScholar.list', 'Scholar'],
@@ -356,52 +356,7 @@ function main(config, profileName) {
   const rules = [
     'DST-PORT,123,🎯Direct',
     'DOMAIN-SUFFIX,jsdelivr.net,🎯Direct',
-    'DOMAIN-SUFFIX,creamdata.xyz,🎯Direct',
-    // Match local apps first. Gateways use the domain and narrow UDP fallback.
-    'PROCESS-NAME,com.bybit.app,Crypto',
-    'PROCESS-NAME,Bybit.exe,Crypto',
-    'PROCESS-NAME,Bybit,Crypto',
-    'PROCESS-NAME,com.tencent.mm,🎯Direct',
-    'PROCESS-NAME,WeChat.exe,🎯Direct',
-    'PROCESS-NAME,Weixin.exe,🎯Direct',
-    'PROCESS-NAME,WeChat,🎯Direct',
-    'DOMAIN-SUFFIX,jbybit.com,Crypto',
-    'DOMAIN-SUFFIX,bybitgeorgia.ge,Crypto',
-    'DOMAIN-SUFFIX,bybitx.global,Crypto',
-    'DOMAIN-SUFFIX,ng-dex.com,Crypto',
-    'DOMAIN-SUFFIX,ffbbbdc6d3c353211fe2ba39c9f744cd.com,Crypto',
-    'DOMAIN-SUFFIX,ffe390afd658c19dcbf707e0597b846d.de,Crypto',
-    'DOMAIN-SUFFIX,bybit.kz,Crypto',
-    'DOMAIN-SUFFIX,bybit.org,Crypto',
-    'AND,((NETWORK,UDP),(DST-PORT,51051-51052),(OR,((IP-CIDR,43.135.121.179/32,no-resolve),(IP-CIDR,43.154.61.67/32,no-resolve),(IP-CIDR,43.160.158.108/32,no-resolve)))),Crypto'
-  ];
-
-  const douyinDirectDomains = [
-    'snssdk.com',
-    'bytedapm.com',
-    'douyin.com',
-    'douyinpic.com',
-    'douyinvod.com',
-    'douyincdn.com',
-    'douyinstatic.com',
-    'douyinliving.com',
-    'douyinact.com',
-    'douyinec.com',
-    'iesdouyin.com',
-    'amemv.com',
-    'zijieapi.com',
-    'zjcdn.com',
-    'byteimg.com',
-    'bytetos.com',
-    'bytegoofy.com',
-    'bytegecko.com',
-    'bytednsdoc.com',
-    'bytecdntp.com',
-    'bytevcloudapi.com',
-    'ecombdimg.com',
-    'ecombdstatic.com',
-    'ecombdapi.com',
-    'bdurl.net'
+    'DOMAIN-SUFFIX,creamdata.xyz,🎯Direct'
   ];
 
   function addRuleSet(providerName, file, policy) {
@@ -411,17 +366,17 @@ function main(config, profileName) {
       format: 'text',
       url: ruleSetUrl + file,
       path: `./providers/${file}`,
-      interval: 86400
+      interval: ['provider_app_direct', 'provider_app_crypto', 'provider_3', 'provider_31'].includes(providerName) ? 300 : 3600
     };
-    if (file === 'blackmatrix7_TikTok.list') {
-      for (const domain of douyinDirectDomains) {
-        rules.push(`DOMAIN-SUFFIX,${domain},🎯Direct`);
-      }
-    }
     rules.push(`RULE-SET,${providerName},${policy}`);
   }
 
+  addRuleSet('provider_app_direct', 'AppDirect.list', '🎯Direct');
+  addRuleSet('provider_app_crypto', 'AppCrypto.list', 'Crypto');
   ruleSets.forEach(([file, policy], idx) => {
+    if (file === 'blackmatrix7_TikTok.list') {
+      addRuleSet('provider_douyin', 'DouyinDirect.list', '🎯Direct');
+    }
     if (dedicated && policy === 'AI') {
       services.forEach(service => addRuleSet(`ai_${service}`, `AI_${service}.list`, `AI · ${service}`));
     } else {

@@ -129,7 +129,7 @@ function main(config, profileName) { ... }
 6. 构建应用组
 7. Final 后插入 Self-hosted V2 组
 8. 再插入国家组
-9. 注入 32 个规则提供者，AI 专用模式下为 38 个
+9. 注入 35 个规则提供者，AI 专用模式下为 41 个
 10. 重写 rules
 
 FlClash 与 Clash Verge 都使用同一 JS 逻辑。先应用偏好，再把已有的 `Proxies` 提至首位。检查原初始选择已单独保留，尤其是 `🎯Direct` 的 `DIRECT`。
@@ -166,7 +166,7 @@ ruby_edit "$CONFIG_FILE" "['proxy-groups']" "$GROUPS"
 
 ### 关键坑 3：provider EOF
 
-OpenClash rule-provider 使用 jsDelivr，并把以下域名直连规则放在 MATCH 前：
+OpenClash rule-provider 使用 GitHub Raw main，并把以下域名直连规则放在 MATCH 前：
 
 ```text
 jsdelivr.net
@@ -225,4 +225,4 @@ python3 -m unittest tests/test_self_hosted_policy.py -v
 
 ## Bybit 与微信
 
-JS 与 OpenClash 覆写须保留 Bybit 专用 UDP 组合条件、应用及域名规则。更新两个远程清单后，分别核验 Crypto 和微信直连，并抽查相邻端口不被误分流。
+JS 与 OpenClash 覆写须保留 Bybit 专用 UDP 组合条件、应用及域名规则。核对 clash/ 中两个 App 清单和 Crypto、WeChat 的 300 秒刷新间隔后，分别核验 Crypto 和微信直连，并抽查相邻端口不被误分流。

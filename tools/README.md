@@ -94,4 +94,4 @@ Self-hosted 节点先剔除，然后普通机场节点按国家识别：
 
 ## Bybit 与微信规则生成
 
-convert.py 的 bybit_rules 分别生成 Surge 和 Mihomo 语法。Mihomo 的 no-resolve 放在内层 IP-CIDR，Surge 放在组合规则末尾。其他客户端通过公共列表获取域名更新，导出时不套用 Surge 的组合语法。
+convert.py 的 live_sources 按[自动同步](../README.md#自动同步)生成引用。Mihomo 的 no-resolve 放在内层 IP-CIDR，Surge 放在 RULE-SET 上。其他客户端通过公共列表获取域名更新，导出时不套用 Surge 的组合语法。

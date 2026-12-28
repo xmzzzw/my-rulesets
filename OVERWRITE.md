@@ -126,7 +126,7 @@ MYRULES_CUSTOM_DIR="$PRIVATE_DIR" sh tests/render_openclash.sh "$INPUT" "$PREVIE
 
 1. `ruby_*` 参数必须单行。
 2. `proxy-groups` 用 `ruby_edit` 整体替换。
-3. provider URL 使用 jsDelivr（`testingcf.jsdelivr.net`），防止 raw GitHub EOF。
+3. provider 使用 GitHub Raw 的 main 分支。首次部署前检查下载连通性并保留上次有效缓存。
 4. 规则前部置顶 `DST-PORT,123,🎯Direct`（防止 NTP 误命中 AI 规则集内的 Vultr ASN）及 `jsdelivr.net` / 机场域直连；**不要**把 `github.com` / `githubusercontent.com` / `raw.githubusercontent.com` 强制直连。
 5. 通过覆写脚本整体替换 `dns` 字段（`default-nameserver`、`proxy-server-nameserver`、`direct-nameserver`、`nameserver`、`nameserver-policy`），消除部分订阅自带的 `udp://127.0.0.1:7874` 自循环与海外 DoH 导致国内 CDN 绕路。
 6. 印度分组正则使用 `印度([^尼]|$)`，避免将「印度尼西亚」节点误吸入印度组（兼容 BusyBox `grep -E` 与 Go RE2）。
@@ -168,4 +168,4 @@ Stash（含本地覆写）、Loon、Shadowrocket、Quantumult X 和 sing-box 使
 
 ## 更新 Bybit 和微信分流
 
-同时更新本地覆写、Crypto 和 WeChat 两个规则集。保留脚本中的本机参数，检查实际运行的规则与缓存。网关看不到 Android 包名，按目标 IPv4、UDP 和目的端口三项共同识别中继。服务更换地址后，请核对应用套接字与网关记录再扩展地址表。不要把单独的端口、整个 ASN 或通用 CDN 归给某个应用。
+旧版覆写首次迁移到 [GitHub 自动同步](README.md#自动同步) 后，普通域名变动只需修改 clash/ 的清单。检查应用进程、组合条件、Crypto 和 WeChat 四份远程规则与缓存。网关看不到 Android 包名，按目标 IPv4、UDP 和目的端口三项共同识别中继。服务更换地址后，请核对应用套接字与网关记录再扩展地址表。不要把单独的端口、整个 ASN 或通用 CDN 归给某个应用。
