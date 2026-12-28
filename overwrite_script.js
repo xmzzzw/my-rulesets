@@ -366,14 +366,17 @@ function main(config, profileName) {
       format: 'text',
       url: ruleSetUrl + file,
       path: `./providers/${file}`,
-      interval: ['provider_app_direct', 'provider_app_crypto', 'provider_3', 'provider_31'].includes(providerName) ? 300 : 3600
+      interval: ['provider_app_direct', 'provider_app_crypto', 'provider_3', 'provider_31'].includes(providerName) ? 1800 : 21600
     };
     rules.push(`RULE-SET,${providerName},${policy}`);
   }
 
   addRuleSet('provider_app_direct', 'AppDirect.list', '🎯Direct');
   addRuleSet('provider_app_crypto', 'AppCrypto.list', 'Crypto');
-  ruleSets.forEach(([file, policy], idx) => {
+  // Move the narrower YouTube rules first without renumbering providers.
+  const ordered = ruleSets.map(([file, policy], idx) => [file, policy, idx]);
+  [ordered[5], ordered[6]] = [ordered[6], ordered[5]];
+  ordered.forEach(([file, policy, idx]) => {
     if (file === 'blackmatrix7_TikTok.list') {
       addRuleSet('provider_douyin', 'DouyinDirect.list', '🎯Direct');
     }

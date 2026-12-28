@@ -461,7 +461,10 @@ RULESET_MAP = [
 
 def rule_sources(ai_dedicated):
     # Preserve provider IDs and existing cache paths outside AI.
-    for index, (file, policy) in enumerate(RULESET_MAP):
+    # Keep provider IDs stable even when a narrower list precedes its parent.
+    order = list(enumerate(RULESET_MAP))
+    order[5], order[6] = order[6], order[5]  # YouTube before Google
+    for index, (file, policy) in order:
         if ai_dedicated and policy == 'AI':
             for service in AI_SERVICES:
                 yield f'ai_{service}', f'AI_{service}.list', f'AI · {service}'
@@ -475,7 +478,7 @@ SURGE_UA_LISTS = {'HotKids_Netflix.list', 'HotKids_HBO_Max.list', 'HotKids_Bilib
 
 
 def refresh_interval(filename):
-    return 300 if filename in FAST_LISTS else 3600
+    return 1800 if filename in FAST_LISTS else 21600
 
 
 def live_sources(ai_dedicated):

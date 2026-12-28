@@ -225,4 +225,6 @@ python3 -m unittest tests/test_self_hosted_policy.py -v
 
 ## Bybit 与微信
 
-JS 与 OpenClash 覆写须保留 Bybit 专用 UDP 组合条件、应用及域名规则。核对 clash/ 中两个 App 清单和 Crypto、WeChat 的 300 秒刷新间隔后，分别核验 Crypto 和微信直连，并抽查相邻端口不被误分流。
+JS 与 OpenClash 覆写须保留 Bybit 专用 UDP 组合条件、应用及域名规则。核对 clash/ 中两个 App 清单和 Crypto、WeChat 的 1800 秒刷新间隔后，分别核验 Crypto 和微信直连，并抽查相邻端口不被误分流。
+
+更新列表前用 tools/audit_rules.py 核查重叠和宽范围条件。保持六小时的普通规则刷新周期、YouTube 优先和稳定的 provider 编号。网关本地限定来源的业务规则优先于公共清单。

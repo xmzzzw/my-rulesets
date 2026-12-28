@@ -23,3 +23,5 @@ DOMAIN,aiplatform.googleapis.com
 DOMAIN,aiplatform.mtls.googleapis.com
 DOMAIN,aiplatform.us.rep.googleapis.com
 DOMAIN,aiplatform.eu.rep.googleapis.com
+DOMAIN,us-central1-aiplatform.googleapis.com
+DOMAIN,europe-west4-aiplatform.googleapis.com

@@ -278,3 +278,19 @@ PROCESS-NAME,bookmap.exe
 PROCESS-NAME,tws.exe
 PROCESS-NAME,Rithmic Trader Pro.exe
 DOMAIN-SUFFIX,ledger.com
+DOMAIN,api.hyperliquid.xyz
+DOMAIN,api.hyperliquid-testnet.xyz
+DOMAIN,data-api.hyperx.trade
+DOMAIN,api-service.hyperx.trade
+DOMAIN,us-east-1.mmt.gg
+DOMAIN,api.gateio.ws
+DOMAIN,fx-api.gateio.ws
+DOMAIN,gate.com
+DOMAIN,www.gate.com
+DOMAIN,api.dune.com
+DOMAIN,dune.com
+DOMAIN,data-api.binance.vision
+DOMAIN,data-stream.binance.vision
+DOMAIN,api.bybit.tr
+DOMAIN,api.bybit.ae
+DOMAIN,api.bybit.id

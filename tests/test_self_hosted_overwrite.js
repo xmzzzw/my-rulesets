@@ -110,4 +110,10 @@ const douyinIdx = regression.rules.indexOf('RULE-SET,provider_douyin,🎯Direct'
 const tiktokIdx = regression.rules.indexOf('RULE-SET,provider_24,Tiktok');
 assert.ok(douyinIdx !== -1 && tiktokIdx !== -1 && douyinIdx < tiktokIdx, 'snssdk.com direct rule must precede Tiktok');
 
+const googleIdx = regression.rules.indexOf('RULE-SET,provider_5,Google');
+const youtubeIdx = regression.rules.indexOf('RULE-SET,provider_6,YouTube');
+assert.ok(youtubeIdx > 0 && youtubeIdx < googleIdx);
+assert.strictEqual(regression['rule-providers'].provider_3.interval, 1800);
+assert.strictEqual(regression['rule-providers'].provider_6.interval, 21600);
+
 console.log('test_self_hosted_overwrite.js: PASS');
