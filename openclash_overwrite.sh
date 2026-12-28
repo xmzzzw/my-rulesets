@@ -30,7 +30,7 @@ if [ -f "$CUSTOM_DIR/myrules-ai.enabled" ]; then
     exit 1
   fi
 fi
-RULE_BASE="https://testingcf.jsdelivr.net/gh/xmzzzw/my-rulesets@main/clash"
+RULE_BASE="https://raw.githubusercontent.com/xmzzzw/my-rulesets/main/clash"
 RULE_PATH="./rule_provider"
 TEST_URL="https://www.gstatic.com/generate_204"
 
@@ -40,49 +40,52 @@ oneliner() {
 
 # ============ 1. 注入 rule-providers ============
 RPS=$(cat << 'EOF_RPS' | oneliner
-'provider_0'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/nexitallyy_Extra_CN_3.list','path'=>'REPL_RP/provider_0.list','interval'=>86400},
-'provider_1'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_GlobalScholar.list','path'=>'REPL_RP/provider_1.list','interval'=>86400},
-'provider_2'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_myTVSUPER.list','path'=>'REPL_RP/provider_2.list','interval'=>86400},
-'provider_3'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/nexitallyy_Extra_Crypto.list','path'=>'REPL_RP/provider_3.list','interval'=>86400},
+'provider_app_direct'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/AppDirect.list','path'=>'REPL_RP/provider_app_direct.list','interval'=>300},
+'provider_app_crypto'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/AppCrypto.list','path'=>'REPL_RP/provider_app_crypto.list','interval'=>300},
+'provider_douyin'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/DouyinDirect.list','path'=>'REPL_RP/provider_douyin.list','interval'=>3600},
+'provider_0'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/nexitallyy_Extra_CN_3.list','path'=>'REPL_RP/provider_0.list','interval'=>3600},
+'provider_1'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_GlobalScholar.list','path'=>'REPL_RP/provider_1.list','interval'=>3600},
+'provider_2'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_myTVSUPER.list','path'=>'REPL_RP/provider_2.list','interval'=>3600},
+'provider_3'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/nexitallyy_Extra_Crypto.list','path'=>'REPL_RP/provider_3.list','interval'=>300},
 REPL_AI
-'provider_5'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_Google.list','path'=>'REPL_RP/provider_5.list','interval'=>86400},
-'provider_6'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_YouTube.list','path'=>'REPL_RP/provider_6.list','interval'=>86400},
-'provider_7'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_GameDownload.list','path'=>'REPL_RP/provider_7.list','interval'=>86400},
-'provider_8'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_LocalAreaNetwork.list','path'=>'REPL_RP/provider_8.list','interval'=>86400},
-'provider_9'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_ChinaCompanyIp.list','path'=>'REPL_RP/provider_9.list','interval'=>86400},
-'provider_10'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/HotKids_Netflix.list','path'=>'REPL_RP/provider_10.list','interval'=>86400},
-'provider_11'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_Telegram.list','path'=>'REPL_RP/provider_11.list','interval'=>86400},
-'provider_12'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_Steam.list','path'=>'REPL_RP/provider_12.list','interval'=>86400},
-'provider_13'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_Epic.list','path'=>'REPL_RP/provider_13.list','interval'=>86400},
-'provider_14'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_Xbox.list','path'=>'REPL_RP/provider_14.list','interval'=>86400},
-'provider_15'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_PlayStation.list','path'=>'REPL_RP/provider_15.list','interval'=>86400},
-'provider_16'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/HotKids_HBO_Max.list','path'=>'REPL_RP/provider_16.list','interval'=>86400},
-'provider_17'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_HBOUSA.list','path'=>'REPL_RP/provider_17.list','interval'=>86400},
-'provider_18'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_HBOHK.list','path'=>'REPL_RP/provider_18.list','interval'=>86400},
-'provider_19'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/naiixi_DisneyPlus.list','path'=>'REPL_RP/provider_19.list','interval'=>86400},
-'provider_20'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_Bahamut.list','path'=>'REPL_RP/provider_20.list','interval'=>86400},
-'provider_21'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/HotKids_Bilibili.list','path'=>'REPL_RP/provider_21.list','interval'=>86400},
-'provider_22'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_Microsoft.list','path'=>'REPL_RP/provider_22.list','interval'=>86400},
-'provider_23'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_Apple.list','path'=>'REPL_RP/provider_23.list','interval'=>86400},
-'provider_24'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_TikTok.list','path'=>'REPL_RP/provider_24.list','interval'=>86400},
-'provider_25'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_ProxyLite.list','path'=>'REPL_RP/provider_25.list','interval'=>86400},
-'provider_26'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_Facebook.list','path'=>'REPL_RP/provider_26.list','interval'=>86400},
-'provider_27'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/nexitallyy_Extra_Proxies.list','path'=>'REPL_RP/provider_27.list','interval'=>86400},
-'provider_28'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_Twitter.list','path'=>'REPL_RP/provider_28.list','interval'=>86400},
-'provider_29'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/naiixi_Extra_CN.list','path'=>'REPL_RP/provider_29.list','interval'=>86400},
-'provider_30'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/naiixi_Extra_CN_2.list','path'=>'REPL_RP/provider_30.list','interval'=>86400},
-'provider_31'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_WeChat.list','path'=>'REPL_RP/provider_31.list','interval'=>86400}
+'provider_5'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_Google.list','path'=>'REPL_RP/provider_5.list','interval'=>3600},
+'provider_6'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_YouTube.list','path'=>'REPL_RP/provider_6.list','interval'=>3600},
+'provider_7'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_GameDownload.list','path'=>'REPL_RP/provider_7.list','interval'=>3600},
+'provider_8'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_LocalAreaNetwork.list','path'=>'REPL_RP/provider_8.list','interval'=>3600},
+'provider_9'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_ChinaCompanyIp.list','path'=>'REPL_RP/provider_9.list','interval'=>3600},
+'provider_10'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/HotKids_Netflix.list','path'=>'REPL_RP/provider_10.list','interval'=>3600},
+'provider_11'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_Telegram.list','path'=>'REPL_RP/provider_11.list','interval'=>3600},
+'provider_12'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_Steam.list','path'=>'REPL_RP/provider_12.list','interval'=>3600},
+'provider_13'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_Epic.list','path'=>'REPL_RP/provider_13.list','interval'=>3600},
+'provider_14'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_Xbox.list','path'=>'REPL_RP/provider_14.list','interval'=>3600},
+'provider_15'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_PlayStation.list','path'=>'REPL_RP/provider_15.list','interval'=>3600},
+'provider_16'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/HotKids_HBO_Max.list','path'=>'REPL_RP/provider_16.list','interval'=>3600},
+'provider_17'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_HBOUSA.list','path'=>'REPL_RP/provider_17.list','interval'=>3600},
+'provider_18'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_HBOHK.list','path'=>'REPL_RP/provider_18.list','interval'=>3600},
+'provider_19'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/naiixi_DisneyPlus.list','path'=>'REPL_RP/provider_19.list','interval'=>3600},
+'provider_20'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_Bahamut.list','path'=>'REPL_RP/provider_20.list','interval'=>3600},
+'provider_21'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/HotKids_Bilibili.list','path'=>'REPL_RP/provider_21.list','interval'=>3600},
+'provider_22'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_Microsoft.list','path'=>'REPL_RP/provider_22.list','interval'=>3600},
+'provider_23'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_Apple.list','path'=>'REPL_RP/provider_23.list','interval'=>3600},
+'provider_24'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_TikTok.list','path'=>'REPL_RP/provider_24.list','interval'=>3600},
+'provider_25'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/ACL4SSR_ProxyLite.list','path'=>'REPL_RP/provider_25.list','interval'=>3600},
+'provider_26'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_Facebook.list','path'=>'REPL_RP/provider_26.list','interval'=>3600},
+'provider_27'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/nexitallyy_Extra_Proxies.list','path'=>'REPL_RP/provider_27.list','interval'=>3600},
+'provider_28'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_Twitter.list','path'=>'REPL_RP/provider_28.list','interval'=>3600},
+'provider_29'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/naiixi_Extra_CN.list','path'=>'REPL_RP/provider_29.list','interval'=>3600},
+'provider_30'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/naiixi_Extra_CN_2.list','path'=>'REPL_RP/provider_30.list','interval'=>3600},
+'provider_31'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/blackmatrix7_WeChat.list','path'=>'REPL_RP/provider_31.list','interval'=>300}
 EOF_RPS
 )
 AI_RPS=""
 AI_RULES=""
 if [ -n "$PRIVATE_PROXIES" ]; then
   for service in $AI_SERVICES; do
-    AI_RPS="${AI_RPS}'ai_${service}'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/AI_${service}.list','path'=>'REPL_RP/AI_${service}.list','interval'=>86400},"
+    AI_RPS="${AI_RPS}'ai_${service}'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/AI_${service}.list','path'=>'REPL_RP/AI_${service}.list','interval'=>3600},"
     AI_RULES="${AI_RULES}\"RULE-SET,ai_${service},AI · ${service}\","
   done
 else
-  AI_RPS="'provider_4'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/nexitallyy_Extra_AI.list','path'=>'REPL_RP/provider_4.list','interval'=>86400},"
+  AI_RPS="'provider_4'=>{'type'=>'http','behavior'=>'classical','format'=>'text','url'=>'REPL_RB/nexitallyy_Extra_AI.list','path'=>'REPL_RP/provider_4.list','interval'=>3600},"
   AI_RULES='"RULE-SET,provider_4,AI",'
 fi
 RPS=$(printf '%s' "$RPS" | sed "s|REPL_AI|${AI_RPS}|; s|REPL_RB|${RULE_BASE}|g; s|REPL_RP|${RULE_PATH}|g")
@@ -312,28 +315,14 @@ ruby_edit "$CONFIG_FILE" "['proxy-groups']" "$GROUPS_RB"
 
 # ============ 7. 重写 rules ============
 # DST-PORT,123 直连防 NTP 误命中 AI 组（Vultr ASN 20473）导致时钟漂移；
-# rule-providers 走 jsdelivr CDN，仅直连 jsdelivr.net 与机场域名，不再强制直连 github.com。
+# GitHub main 上的规则集独立刷新，保留现有下载与 DNS 引导策略。
 RULES=$(cat << 'EOF_RULES' | oneliner
 [
 "DST-PORT,123,🎯Direct",
 "DOMAIN-SUFFIX,jsdelivr.net,🎯Direct",
 "DOMAIN-SUFFIX,creamdata.xyz,🎯Direct",
-"PROCESS-NAME,com.bybit.app,Crypto",
-"PROCESS-NAME,Bybit.exe,Crypto",
-"PROCESS-NAME,Bybit,Crypto",
-"PROCESS-NAME,com.tencent.mm,🎯Direct",
-"PROCESS-NAME,WeChat.exe,🎯Direct",
-"PROCESS-NAME,Weixin.exe,🎯Direct",
-"PROCESS-NAME,WeChat,🎯Direct",
-"DOMAIN-SUFFIX,jbybit.com,Crypto",
-"DOMAIN-SUFFIX,bybitgeorgia.ge,Crypto",
-"DOMAIN-SUFFIX,bybitx.global,Crypto",
-"DOMAIN-SUFFIX,ng-dex.com,Crypto",
-"DOMAIN-SUFFIX,ffbbbdc6d3c353211fe2ba39c9f744cd.com,Crypto",
-"DOMAIN-SUFFIX,ffe390afd658c19dcbf707e0597b846d.de,Crypto",
-"DOMAIN-SUFFIX,bybit.kz,Crypto",
-"DOMAIN-SUFFIX,bybit.org,Crypto",
-"AND,((NETWORK,UDP),(DST-PORT,51051-51052),(OR,((IP-CIDR,43.135.121.179/32,no-resolve),(IP-CIDR,43.154.61.67/32,no-resolve),(IP-CIDR,43.160.158.108/32,no-resolve)))),Crypto",
+"RULE-SET,provider_app_direct,🎯Direct",
+"RULE-SET,provider_app_crypto,Crypto",
 "RULE-SET,provider_0,🎯Direct",
 "RULE-SET,provider_1,Scholar",
 "RULE-SET,provider_2,MyTVSuper",
@@ -358,31 +347,7 @@ REPL_AI
 "RULE-SET,provider_21,Bilibili",
 "RULE-SET,provider_22,Microsoft",
 "RULE-SET,provider_23,Apple",
-"DOMAIN-SUFFIX,snssdk.com,🎯Direct",
-"DOMAIN-SUFFIX,bytedapm.com,🎯Direct",
-"DOMAIN-SUFFIX,douyin.com,🎯Direct",
-"DOMAIN-SUFFIX,douyinpic.com,🎯Direct",
-"DOMAIN-SUFFIX,douyinvod.com,🎯Direct",
-"DOMAIN-SUFFIX,douyincdn.com,🎯Direct",
-"DOMAIN-SUFFIX,douyinstatic.com,🎯Direct",
-"DOMAIN-SUFFIX,douyinliving.com,🎯Direct",
-"DOMAIN-SUFFIX,douyinact.com,🎯Direct",
-"DOMAIN-SUFFIX,douyinec.com,🎯Direct",
-"DOMAIN-SUFFIX,iesdouyin.com,🎯Direct",
-"DOMAIN-SUFFIX,amemv.com,🎯Direct",
-"DOMAIN-SUFFIX,zijieapi.com,🎯Direct",
-"DOMAIN-SUFFIX,zjcdn.com,🎯Direct",
-"DOMAIN-SUFFIX,byteimg.com,🎯Direct",
-"DOMAIN-SUFFIX,bytetos.com,🎯Direct",
-"DOMAIN-SUFFIX,bytegoofy.com,🎯Direct",
-"DOMAIN-SUFFIX,bytegecko.com,🎯Direct",
-"DOMAIN-SUFFIX,bytednsdoc.com,🎯Direct",
-"DOMAIN-SUFFIX,bytecdntp.com,🎯Direct",
-"DOMAIN-SUFFIX,bytevcloudapi.com,🎯Direct",
-"DOMAIN-SUFFIX,ecombdimg.com,🎯Direct",
-"DOMAIN-SUFFIX,ecombdstatic.com,🎯Direct",
-"DOMAIN-SUFFIX,ecombdapi.com,🎯Direct",
-"DOMAIN-SUFFIX,bdurl.net,🎯Direct",
+"RULE-SET,provider_douyin,🎯Direct",
 "RULE-SET,provider_24,Tiktok",
 "RULE-SET,provider_25,Proxies",
 "RULE-SET,provider_26,Proxies",

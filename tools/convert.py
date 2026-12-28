@@ -25,6 +25,7 @@ import re
 import tempfile
 import shlex
 from collections import defaultdict, OrderedDict
+from pathlib import Path
 
 # Display order is independent of region matching priority and provider size.
 SURGE_REGION_ORDER = '香港 日本 新加坡 美国 台湾 德国 英国 荷兰 法国 加拿大 韩国 澳大利亚 印度 俄罗斯 土耳其'.split()
@@ -458,35 +459,6 @@ RULESET_MAP = [
 ]
 
 
-DOUYIN_DIRECT_DOMAINS = (
-    'snssdk.com',
-    'bytedapm.com',
-    'douyin.com',
-    'douyinpic.com',
-    'douyinvod.com',
-    'douyincdn.com',
-    'douyinstatic.com',
-    'douyinliving.com',
-    'douyinact.com',
-    'douyinec.com',
-    'iesdouyin.com',
-    'amemv.com',
-    'zijieapi.com',
-    'zjcdn.com',
-    'byteimg.com',
-    'bytetos.com',
-    'bytegoofy.com',
-    'bytegecko.com',
-    'bytednsdoc.com',
-    'bytecdntp.com',
-    'bytevcloudapi.com',
-    'ecombdimg.com',
-    'ecombdstatic.com',
-    'ecombdapi.com',
-    'bdurl.net',
-)
-
-
 def rule_sources(ai_dedicated):
     # Preserve provider IDs and existing cache paths outside AI.
     for index, (file, policy) in enumerate(RULESET_MAP):
@@ -497,49 +469,50 @@ def rule_sources(ai_dedicated):
             yield f'provider_{index}', file, policy
 
 
-# Keep the observed fallback domains available before a remote list refresh.
-BYBIT_EXTRA_DOMAINS = (
-    'jbybit.com',
-    'bybitgeorgia.ge',
-    'bybitx.global',
-    'ng-dex.com',
-    'ffbbbdc6d3c353211fe2ba39c9f744cd.com',
-    'ffe390afd658c19dcbf707e0597b846d.de',
-    'bybit.kz',
-    'bybit.org',
-)
-BYBIT_RELAY_IPS = ('43.135.121.179', '43.154.61.67', '43.160.158.108')
+RULE_BASE = 'https://raw.githubusercontent.com/xmzzzw/my-rulesets/main/'
+FAST_LISTS = {'AppDirect.list', 'AppCrypto.list', 'nexitallyy_Extra_Crypto.list', 'blackmatrix7_WeChat.list'}
+SURGE_UA_LISTS = {'HotKids_Netflix.list', 'HotKids_HBO_Max.list', 'HotKids_Bilibili.list', 'blackmatrix7_WeChat.list'}
 
 
-def bybit_rules(surge=False):
-    # App identity is local to the client. A router only sees the address tuple.
-    apps = ('Bybit',) if surge else ('com.bybit.app', 'Bybit.exe', 'Bybit')
-    wechat = ('WeChat',) if surge else ('com.tencent.mm', 'WeChat.exe', 'Weixin.exe', 'WeChat')
-    yield from (f'PROCESS-NAME,{p},Crypto' for p in apps)
-    yield from (f'PROCESS-NAME,{p},🎯Direct' for p in wechat)
-    yield from (f'DOMAIN-SUFFIX,{domain},Crypto' for domain in BYBIT_EXTRA_DOMAINS)
-    protocol, port = ('PROTOCOL', 'DEST-PORT') if surge else ('NETWORK', 'DST-PORT')
-    flag = ',no-resolve'
-    ips = ','.join(f'(IP-CIDR,{ip}/32{"" if surge else flag})' for ip in BYBIT_RELAY_IPS)
-    yield f'AND,(({protocol},UDP),({port},51051-51052),(OR,({ips}))),Crypto' + (flag if surge else '')
+def refresh_interval(filename):
+    return 300 if filename in FAST_LISTS else 3600
+
+
+def live_sources(ai_dedicated):
+    """Native Surge and Mihomo, preserving all historical provider numbers."""
+    yield 'provider_app_direct', 'AppDirect.list', '🎯Direct'
+    yield 'provider_app_crypto', 'AppCrypto.list', 'Crypto'
+    for key, file, policy in rule_sources(ai_dedicated):
+        if file == 'blackmatrix7_TikTok.list':
+            yield 'provider_douyin', 'DouyinDirect.list', '🎯Direct'
+        yield key, file, policy
 
 
 def build_rules(ai_dedicated=False, *, surge_specific=True):
-    base = 'https://testingcf.jsdelivr.net/gh/xmzzzw/my-rulesets@main'
     rules = [
         'DEST-PORT,123,🎯Direct',
         'DOMAIN-SUFFIX,jsdelivr.net,🎯Direct',
         'DOMAIN-SUFFIX,creamdata.xyz,🎯Direct',
     ]
-    if surge_specific:
-        rules.extend(bybit_rules(surge=True))
-    for _, file, policy in rule_sources(ai_dedicated):
-        if file == 'blackmatrix7_TikTok.list':
-            rules.extend(f'DOMAIN-SUFFIX,{domain},🎯Direct' for domain in DOUYIN_DIRECT_DOMAINS)
-        # This mixed set contains IP-CIDR entries before the AI domain rules.
-        # Avoid requiring local DNS for an unresolved hostname at this stage.
-        suffix = ',no-resolve' if ai_dedicated and file == 'nexitallyy_Extra_CN_3.list' else ''
-        rules.append(f'RULE-SET,{base}/{file},{policy}{suffix},update-interval=86400')
+    sources = live_sources if surge_specific else rule_sources
+    for _, file, policy in sources(ai_dedicated):
+        interval = refresh_interval(file)
+        if not surge_specific:
+            # Other exporters only support the portable subset.
+            if file == 'blackmatrix7_TikTok.list':
+                path = Path(__file__).resolve().parents[1] / 'clash' / 'DouyinDirect.list'
+                for entry in path.read_text(encoding='utf-8-sig').splitlines():
+                    if entry.strip() and not entry.lstrip().startswith(('#', ';', '//')):
+                        rules.append(f'{entry.strip()},🎯Direct')
+            rules.append(f'RULE-SET,{RULE_BASE}{file},{policy},update-interval={interval}')
+            continue
+        if file in SURGE_UA_LISTS:
+            rules.append(f'RULE-SET,{RULE_BASE}surge/{file},{policy},update-interval={interval}')
+        folder = 'surge' if file == 'AppCrypto.list' else 'clash'
+        # Keep relay IP tests and the mixed pre-AI set from forcing local DNS.
+        skip_dns = file == 'AppCrypto.list' or (ai_dedicated and file == 'nexitallyy_Extra_CN_3.list')
+        suffix = ',no-resolve' if skip_dns else ''
+        rules.append(f'RULE-SET,{RULE_BASE}{folder}/{file},{policy}{suffix},update-interval={interval}')
     rules += ['GEOIP,CN,🎯Direct', 'FINAL,✈️Final']
     return rules
 
@@ -793,25 +766,21 @@ def to_clash(nodes, groups, _rules):
             })
         config['proxy-groups'].append(group)
 
-    base = 'https://testingcf.jsdelivr.net/gh/xmzzzw/my-rulesets@main/clash/'
+    base = RULE_BASE + 'clash/'
     config['rules'].append('DST-PORT,123,🎯Direct')
     for domain in ('jsdelivr.net', 'creamdata.xyz'):
         config['rules'].append(f'DOMAIN-SUFFIX,{domain},🎯Direct')
 
     ai_dedicated = any(g['name'] == 'AI · OpenAI' for g in groups)
-    config['rules'].extend(bybit_rules())
-    for provider_id, file, policy in rule_sources(ai_dedicated):
+    for provider_id, file, policy in live_sources(ai_dedicated):
         config['rule-providers'][provider_id] = {
             'type': 'http',
             'behavior': 'classical',
             'format': 'text',
             'url': base + file,
             'path': f'./providers/{file}',
-            'interval': 86400,
+            'interval': refresh_interval(file),
         }
-        if file == 'blackmatrix7_TikTok.list':
-            for domain in DOUYIN_DIRECT_DOMAINS:
-                config['rules'].append(f'DOMAIN-SUFFIX,{domain},🎯Direct')
         config['rules'].append(f'RULE-SET,{provider_id},{policy}')
 
     config['rules'] += ['GEOIP,CN,🎯Direct,no-resolve', 'MATCH,✈️Final']

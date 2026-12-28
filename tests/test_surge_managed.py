@@ -28,8 +28,8 @@ class ManagedTests(unittest.TestCase):
         ai = next(i for i, r in enumerate(rules) if '/AI_OpenAI.list,' in r)
         self.assertLess(mixed, ai)
         self.assertIn(',no-resolve,', rules[mixed])
-        self.assertEqual(sum(',no-resolve,' in r for r in rules), 1)
-        self.assertFalse(any(',no-resolve,' in r for r in sm.convert.build_rules()))
+        self.assertEqual(sum(',no-resolve,' in r for r in rules), 2)
+        self.assertEqual(sum(',no-resolve,' in r for r in sm.convert.build_rules()), 1)
 
     def test_native_download_uses_verified_inline_data(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -69,7 +69,7 @@ class ManagedTests(unittest.TestCase):
         self.assertNotIn('US 2', text)
         self.assertIn('🇯🇵 日本 = select', text)
         self.assertIn('AI · Claude = select, Proxies, AI, 🖥 Cloud · US-01', text)
-        self.assertEqual(text.count('RULE-SET,'), 38)
+        self.assertEqual(text.count('RULE-SET,'), 45)
         self.assertNotIn('FINAL,DIRECT', text)
         self.assertNotIn('AI = select, DIRECT', text)
         self.assertNotIn('https://example.org/sub', text)

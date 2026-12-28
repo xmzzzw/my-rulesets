@@ -152,4 +152,4 @@ AI
 
 ## 核对 Bybit 和微信的出口
 
-检查 Crypto 当前选择的节点是否支持 UDP，以及 🎯Direct 是否选中 DIRECT。用新连接确认 Bybit 域名和指定中继的 UDP 都进入 Crypto，微信仍直连。只更新远程列表无法为旧配置添加组合条件。
+检查 Crypto 当前选择的节点是否支持 UDP，以及 🎯Direct 是否选中 DIRECT。用新连接确认 Bybit 域名和指定中继的 UDP 都进入 Crypto，微信仍直连。按[自动同步](README.md#自动同步)迁移一次后，每次改动合入 main 即可。旧配置须先升级一次才能远程更新组合条件。

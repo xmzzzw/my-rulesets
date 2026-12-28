@@ -246,7 +246,7 @@ DOMAIN-SUFFIX,jsdelivr.net,🎯Direct
 DOMAIN-SUFFIX,creamdata.xyz,🎯Direct
 ```
 
-OpenClash provider URL 优先使用 jsDelivr。
+Surge 与 Mihomo 使用 GitHub Raw main，遵循 [自动同步](README.md#自动同步)。首次下发先验证下载，保留本地有效缓存。
 
 ## 4.4 Unicode 节点名
 
@@ -350,4 +350,4 @@ Canonical 数据模型可以知道 Provider/Machine/Protocol 三个字段，但�
 
 ## 分流回归
 
-修改 Bybit 或微信规则时，同时检查根目录和 clash/ 的清单、三种生成入口及 tests/test_dedicated.py。验证中继的协议、IP 和端口组合，并以同 IP 其他端口、同端口其他 IP 和微信域名作为反例。
+修改 Bybit 或微信规则时，优先编辑 clash/ 共享清单。组合条件同时核对 surge/ 的语法，根目录为旧版兼容。检查三种生成入口及 tests/test_dedicated.py。验证中继的协议、IP 和端口组合，并以同 IP 其他端口、同端口其他 IP 和微信域名作为反例。

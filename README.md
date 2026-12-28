@@ -108,7 +108,7 @@ Lisa | LAX-01 | HY2
 - **FlClash / Clash Verge Rev / Mihomo**：`overwrite_script.js`
 - **OpenClash**：`openclash_overwrite.sh`
 - **Surge / Clash 完整配置生成**：`tools/convert.py`
-- **规则集**：根目录 Surge 格式 + `clash/` Mihomo 格式
+- **规则集**：`clash/` 为共用源，`surge/` 只放 Surge 专用语法和 User-Agent，根目录清单供旧配置兼容
 - **Agent skills**：`.claude/skills/`
 
 覆写脚本：
@@ -126,7 +126,7 @@ https://raw.githubusercontent.com/xmzzzw/my-rulesets/main/openclash_overwrite.sh
 - 顶层自建自动组直接测试真实协议节点，不嵌套自动组
 - AI 可跟随 `Proxies`、使用自建总组或指定某台 VPS，专用模式还可按服务固定协议
 - 国内 AI API（DeepSeek/智谱/Kimi/通义）继续强制直连
-- 默认 32 个规则集，AI 专用模式下 38 个
+- Mihomo 默认 35 份规则集，AI 专用模式 41 份。Surge 另有 4 份 User-Agent 补充清单
 - 公开仓库不保存任何真实凭据
 
 ## 仓库结构
@@ -148,7 +148,8 @@ my-rulesets/
 │   └── README.md
 ├── tests/
 ├── *.list
-└── clash/*.list
+├── clash/*.list
+└── surge/*.list
 ```
 
 ## 安全
@@ -157,4 +158,21 @@ my-rulesets/
 
 ## Bybit 和微信分流
 
-Surge 与 Mihomo 会优先识别本机应用和 Bybit 备用域名。网关只将已核对的中继地址与 UDP 51051、51052 的交集送往 Crypto。微信保留专用域名、网段和进程直连，不再匹配整个腾讯云 AS132203。更新时请同时刷新[覆写脚本和规则集](OVERWRITE.md#更新-bybit-和微信分流)。
+Surge 与 Mihomo 会优先识别本机应用和 Bybit 备用域名。网关只将已核对的中继地址与 UDP 51051、51052 的交集送往 Crypto。微信保留专用域名、网段和进程直连，不再匹配整个腾讯云 AS132203。日常维护见[自动同步](#自动同步)。
+
+## 自动同步
+
+首次部署新版配置后，Mihomo 和 Surge 直接读取本仓库 `main` 上的文本清单。日常调整域名只需在 GitHub 上编辑对应文件并合入 `main`。每行一条匹配条件，例如 `DOMAIN-SUFFIX,example.org`。策略由引用清单的客户端指定。请勿把策略名、订阅、节点、凭据、设备地址或控制器信息填入清单。
+
+| 修改目标 | 生效文件 | 请求间隔 |
+| --- | --- | --- |
+| Crypto 域名及地址 | [Crypto](clash/nexitallyy_Extra_Crypto.list) | 5 分钟 |
+| 微信域名及专用网段 | [微信](clash/blackmatrix7_WeChat.list) | 5 分钟 |
+| 优先直连的应用 | [AppDirect](clash/AppDirect.list) | 5 分钟 |
+| Crypto 应用及精确 UDP 条件 | [Mihomo](clash/AppCrypto.list) 与 [Surge](surge/AppCrypto.list) 按各自语法维护 | 5 分钟 |
+| 抖音直连、AI 和其他业务 | [DouyinDirect](clash/DouyinDirect.list) 及 [其余列表](clash/) | 1 小时 |
+| Surge 特有 User-Agent | [surge/](surge/) 的 4 份补充清单 | 微信 5 分钟，其余 1 小时 |
+
+设备会在运行中自行检查，GitHub 缓存、操作系统调度和网络可能延迟更新。手机 VPN 关闭、休眠或离线时不保证定时执行，恢复服务后检查。测试时查看对应资源的更新时间、条数和新连接的实际命中。若发布错误，在 GitHub 回退对应提交，等待下一次拉取。列表未加载时先查客户端到 raw.githubusercontent.com 的连通性。
+
+策略组、列表顺序、刷新周期、DNS 及本地网络例外仍由设备配置管理。修改这些结构需更新配置。客户端只加载文本条件，绝不从远端执行覆写脚本。旧快照需要迁移一次。扩展客户端的导出方式见 [CLIENTS.md](CLIENTS.md)。
