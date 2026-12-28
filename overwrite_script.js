@@ -356,7 +356,24 @@ function main(config, profileName) {
   const rules = [
     'DST-PORT,123,🎯Direct',
     'DOMAIN-SUFFIX,jsdelivr.net,🎯Direct',
-    'DOMAIN-SUFFIX,creamdata.xyz,🎯Direct'
+    'DOMAIN-SUFFIX,creamdata.xyz,🎯Direct',
+    // Match local apps first. Gateways use the domain and narrow UDP fallback.
+    'PROCESS-NAME,com.bybit.app,Crypto',
+    'PROCESS-NAME,Bybit.exe,Crypto',
+    'PROCESS-NAME,Bybit,Crypto',
+    'PROCESS-NAME,com.tencent.mm,🎯Direct',
+    'PROCESS-NAME,WeChat.exe,🎯Direct',
+    'PROCESS-NAME,Weixin.exe,🎯Direct',
+    'PROCESS-NAME,WeChat,🎯Direct',
+    'DOMAIN-SUFFIX,jbybit.com,Crypto',
+    'DOMAIN-SUFFIX,bybitgeorgia.ge,Crypto',
+    'DOMAIN-SUFFIX,bybitx.global,Crypto',
+    'DOMAIN-SUFFIX,ng-dex.com,Crypto',
+    'DOMAIN-SUFFIX,ffbbbdc6d3c353211fe2ba39c9f744cd.com,Crypto',
+    'DOMAIN-SUFFIX,ffe390afd658c19dcbf707e0597b846d.de,Crypto',
+    'DOMAIN-SUFFIX,bybit.kz,Crypto',
+    'DOMAIN-SUFFIX,bybit.org,Crypto',
+    'AND,((NETWORK,UDP),(DST-PORT,51051-51052),(OR,((IP-CIDR,43.135.121.179/32,no-resolve),(IP-CIDR,43.154.61.67/32,no-resolve),(IP-CIDR,43.160.158.108/32,no-resolve)))),Crypto'
   ];
 
   const douyinDirectDomains = [

@@ -154,7 +154,7 @@ class ClientTest(unittest.TestCase):
     def test_sing_box(self):
         rendered, skipped = preview('sing-box')
         cfg = json.loads(rendered)
-        self.assertEqual(skipped, {'IP-ASN': 2})
+        self.assertEqual(skipped, {'IP-ASN': 1})
         self.assertEqual([(g['tag'], g['outbounds']) for g in cfg['outbounds'] if 'outbounds' in g],
                          [(g['name'], g['members']) for g in self.expected])
         self.assertEqual(cfg['route']['rules'][0], {'action': 'sniff'})

@@ -347,3 +347,7 @@ Canonical 数据模型可以知道 Provider/Machine/Protocol 三个字段，但�
 这是“内部完整、前端压平”的固定原则。
 
 以后新增 Provider（如 BWH/Vultr/AWS）不需要改代码中的 provider 白名单；只要节点符合命名合同即可自动归类。
+
+## 分流回归
+
+修改 Bybit 或微信规则时，同时检查根目录和 clash/ 的清单、三种生成入口及 tests/test_dedicated.py。验证中继的协议、IP 和端口组合，并以同 IP 其他端口、同端口其他 IP 和微信域名作为反例。

@@ -497,13 +497,42 @@ def rule_sources(ai_dedicated):
             yield f'provider_{index}', file, policy
 
 
-def build_rules(ai_dedicated=False):
+# Keep the observed fallback domains available before a remote list refresh.
+BYBIT_EXTRA_DOMAINS = (
+    'jbybit.com',
+    'bybitgeorgia.ge',
+    'bybitx.global',
+    'ng-dex.com',
+    'ffbbbdc6d3c353211fe2ba39c9f744cd.com',
+    'ffe390afd658c19dcbf707e0597b846d.de',
+    'bybit.kz',
+    'bybit.org',
+)
+BYBIT_RELAY_IPS = ('43.135.121.179', '43.154.61.67', '43.160.158.108')
+
+
+def bybit_rules(surge=False):
+    # App identity is local to the client. A router only sees the address tuple.
+    apps = ('Bybit',) if surge else ('com.bybit.app', 'Bybit.exe', 'Bybit')
+    wechat = ('WeChat',) if surge else ('com.tencent.mm', 'WeChat.exe', 'Weixin.exe', 'WeChat')
+    yield from (f'PROCESS-NAME,{p},Crypto' for p in apps)
+    yield from (f'PROCESS-NAME,{p},🎯Direct' for p in wechat)
+    yield from (f'DOMAIN-SUFFIX,{domain},Crypto' for domain in BYBIT_EXTRA_DOMAINS)
+    protocol, port = ('PROTOCOL', 'DEST-PORT') if surge else ('NETWORK', 'DST-PORT')
+    flag = ',no-resolve'
+    ips = ','.join(f'(IP-CIDR,{ip}/32{"" if surge else flag})' for ip in BYBIT_RELAY_IPS)
+    yield f'AND,(({protocol},UDP),({port},51051-51052),(OR,({ips}))),Crypto' + (flag if surge else '')
+
+
+def build_rules(ai_dedicated=False, *, surge_specific=True):
     base = 'https://testingcf.jsdelivr.net/gh/xmzzzw/my-rulesets@main'
     rules = [
         'DEST-PORT,123,🎯Direct',
         'DOMAIN-SUFFIX,jsdelivr.net,🎯Direct',
         'DOMAIN-SUFFIX,creamdata.xyz,🎯Direct',
     ]
+    if surge_specific:
+        rules.extend(bybit_rules(surge=True))
     for _, file, policy in rule_sources(ai_dedicated):
         if file == 'blackmatrix7_TikTok.list':
             rules.extend(f'DOMAIN-SUFFIX,{domain},🎯Direct' for domain in DOUYIN_DIRECT_DOMAINS)
@@ -770,6 +799,7 @@ def to_clash(nodes, groups, _rules):
         config['rules'].append(f'DOMAIN-SUFFIX,{domain},🎯Direct')
 
     ai_dedicated = any(g['name'] == 'AI · OpenAI' for g in groups)
+    config['rules'].extend(bybit_rules())
     for provider_id, file, policy in rule_sources(ai_dedicated):
         config['rule-providers'][provider_id] = {
             'type': 'http',
