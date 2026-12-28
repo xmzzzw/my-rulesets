@@ -204,7 +204,7 @@ class DedicatedTests(unittest.TestCase):
                 self.assertEqual((entry["type"], entry["behavior"], entry["format"]), ("http", "classical", "text"))
                 self.assertEqual(entry["interval"], convert.refresh_interval(filename))
                 self.assertTrue((ROOT / "clash" / filename).is_file())
-            self.assertEqual(sum(p["interval"] == 1800 for p in providers.values()), 4)
+            self.assertEqual({p["interval"] for p in providers.values()}, {43200})
         self.assertTrue(router["sniffer"]["override-destination"])
         self.assertEqual(router["dns"]["direct-nameserver"][0], "119.29.29.29")
         # Applying the same private overlay twice must not duplicate nodes.

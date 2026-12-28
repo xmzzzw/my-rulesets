@@ -113,7 +113,8 @@ assert.ok(douyinIdx !== -1 && tiktokIdx !== -1 && douyinIdx < tiktokIdx, 'snssdk
 const googleIdx = regression.rules.indexOf('RULE-SET,provider_5,Google');
 const youtubeIdx = regression.rules.indexOf('RULE-SET,provider_6,YouTube');
 assert.ok(youtubeIdx > 0 && youtubeIdx < googleIdx);
-assert.strictEqual(regression['rule-providers'].provider_3.interval, 1800);
-assert.strictEqual(regression['rule-providers'].provider_6.interval, 21600);
+const providers = Object.values(regression['rule-providers']);
+assert.strictEqual(providers.length, 35);
+for (const provider of providers) assert.strictEqual(provider.interval, 43200);
 
 console.log('test_self_hosted_overwrite.js: PASS');
