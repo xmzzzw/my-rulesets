@@ -222,3 +222,7 @@ python3 -m unittest tests/test_self_hosted_policy.py -v
 ## 安全
 
 公开仓库禁止生产 VPS 凭据、订阅 token、OpenClash secret。只提交逻辑和合成 fixture。
+
+## Bybit 与微信
+
+JS 与 OpenClash 覆写须保留 Bybit 专用 UDP 组合条件、应用及域名规则。更新两个远程清单后，分别核验 Crypto 和微信直连，并抽查相邻端口不被误分流。

@@ -83,6 +83,43 @@ class DedicatedTests(unittest.TestCase):
         self.proxies = [convert.to_mihomo_proxy(n) for n in self.private]
         self.source = {"proxies": [convert.to_mihomo_proxy(n) for n in self.airport]}
 
+    def test_bybit_and_wechat_routes(self):
+        import yaml
+        domains = ("jbybit.com", "bybitgeorgia.ge", "ng-dex.com", "bybitx.global",
+                   "ffbbbdc6d3c353211fe2ba39c9f744cd.com", "ffe390afd658c19dcbf707e0597b846d.de")
+        for directory in (ROOT, ROOT / "clash"):
+            crypto = (directory / "nexitallyy_Extra_Crypto.list").read_text().splitlines()
+            wechat = (directory / "blackmatrix7_WeChat.list").read_text().splitlines()
+            for name in (*domains, "bybit.biz", "bybit.com", "bycsi.com"):
+                self.assertEqual(crypto.count("DOMAIN-SUFFIX," + name), 1)
+            self.assertFalse(any(line.startswith("IP-ASN,132203") for line in wechat))
+            for name in ("weixin.qq.com", "wechat.com", "tenpay.com"):
+                self.assertIn("DOMAIN-SUFFIX," + name, wechat)
+
+        for dedicated in (True, False):
+            groups = convert.build_policy_groups(self.nodes, ai_dedicated=dedicated)[0]
+            clients = [yaml.safe_load(convert.to_clash(self.nodes, groups, []))["rules"],
+                       js_preview(self.source, {"aiDedicated": dedicated})["rules"],
+                       preview(self.source, {"proxies": self.proxies} if dedicated else None)["rules"]]
+            self.assertEqual(clients[0], clients[1])
+            self.assertEqual(clients[0], clients[2])
+            for surge, rules in ((False, clients[0]), (True, convert.build_rules(dedicated))):
+                prefix = rules[:next(i for i, r in enumerate(rules) if r.startswith("RULE-SET,"))]
+                for name in domains:
+                    self.assertIn("DOMAIN-SUFFIX," + name + ",Crypto", prefix)
+                if not surge:
+                    self.assertIn("PROCESS-NAME,com.bybit.app,Crypto", prefix)
+                    self.assertIn("PROCESS-NAME,com.tencent.mm,🎯Direct", prefix)
+                self.assertIn("PROCESS-NAME,WeChat,🎯Direct", prefix)
+                self.assertFalse(any("132203" in r or r.startswith("IP-CIDR,43.") for r in prefix))
+                relay, = [r for r in prefix if "51051" in r]
+                self.assertIn("(PROTOCOL,UDP),(DEST-PORT,51051-51052)" if surge else
+                              "(NETWORK,UDP),(DST-PORT,51051-51052)", relay)
+                self.assertTrue(relay.endswith(",Crypto,no-resolve" if surge else ",Crypto"))
+                self.assertEqual(relay.count("IP-CIDR,"), 3)
+                for ip in ("43.135.121.179", "43.154.61.67", "43.160.158.108"):
+                    self.assertIn(f"(IP-CIDR,{ip}/32" + (")" if surge else ",no-resolve)"), relay)
+
     def test_conversion(self):
         self.assertEqual(len(self.proxies), 7)
         hy, trojan, anytls, vless, ss, snell, tuic = self.proxies

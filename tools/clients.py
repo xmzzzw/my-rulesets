@@ -51,7 +51,8 @@ def policies(names, dedicated, preferences):
 def rule_blocks(dedicated):
     """Keep the exact order, including inline overrides, of the core renderer."""
     sources = {filename: key for key, filename, _ in convert.rule_sources(dedicated)}
-    for line in convert.build_rules(dedicated):
+    # These clients expand portable rules, not Surge-specific logical syntax.
+    for line in convert.build_rules(dedicated, surge_specific=False):
         parts = line.split(',')
         if parts[0] == 'RULE-SET':
             url, policy = parts[1:3]

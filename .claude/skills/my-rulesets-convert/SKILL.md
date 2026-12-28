@@ -180,3 +180,7 @@ python3 -m unittest tests/test_self_hosted_policy.py -v
 ## 安全
 
 不要把真实 VPS IP、密码、PSK、私钥或订阅 token 提交到公开仓库。测试只用 127.0.0.x / TEST-NET 和假凭据。
+
+## Bybit 与微信
+
+生成 Surge 或 Mihomo 配置后，检查 Bybit 中继只匹配指定的 IP、UDP 和目的端口。保留微信专用规则与 🎯Direct 的选择，不用云厂商 ASN 标识微信。

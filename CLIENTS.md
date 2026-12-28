@@ -62,3 +62,7 @@ sing-box 通过 selector 的 `default` 指定初始选择。`🎯Direct` 默认�
 - [Stash 覆写](https://stash.wiki/configuration/override)、[Stash 策略组与筛选](https://stash.wiki/proxy-protocols/proxy-groups)和[规则集](https://stash.wiki/en/rules/rule-set)
 - [Loon 原生配置示例](https://nsloon.app/docs/Loon/config-example/)、[Shadowrocket 兼容配置参考](https://github.com/Fromboy/Shadowrocket/blob/master/Shadowrocket-group.conf)和 [Quantumult X 官方示例](https://github.com/crossutility/Quantumult-X/blob/master/sample.conf)
 - sing-box 的 [selector](https://sing-box.sagernet.org/en/docs/configuration/outbound/selector/)、[urltest](https://sing-box.sagernet.org/en/docs/configuration/outbound/urltest/) 与 [route](https://sing-box.sagernet.org/en/docs/configuration/route/)
+
+## Bybit 与微信的兼容边界
+
+扩展客户端使用更新后的域名和微信规则集。Surge、Mihomo 专用的进程及中继组合规则不直接复制到这些格式，不能仅凭域名表推断无域名 UDP 的出口。
