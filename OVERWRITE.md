@@ -155,6 +155,10 @@ python3 tools/convert.py --input "@$SOURCE_FILE" --format surge --subscription-r
 
 Mac 上如需每次更新都重新计算地区数量、校验候选配置、保留上一版，可使用[本机完整重建](SURGE_REFRESH.md)。
 
+### OpenAI 清单
+
+FlClash、Clash Verge 和 OpenClash 继续引用 `clash/AI_OpenAI.list`，使用 `NETWORK` 与 `DST-PORT`。Surge 引用 `surge/AI_OpenAI.list`，使用 `PROTOCOL` 与 `DEST-PORT`，在 RULE-SET 行保留 `no-resolve,update-interval=43200`。两份列表原位更新，保持策略顺序。
+
 ## 7. 其他客户端
 
 Stash（含本地覆写）、Loon、Shadowrocket、Quantumult X 和 sing-box 使用 [tools/clients.py](CLIENTS.md)。能力边界和刷新方式按各自格式处理。新客户端须遵守 [SELF_HOSTED.md](SELF_HOSTED.md) 的结构。

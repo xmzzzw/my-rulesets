@@ -51,6 +51,8 @@ Mihomo 用 `default-selected`、sing-box 用 `default` 单独指定初始选择�
 
 ---
 
+更改 OpenAI 域名或实时地址时，运行 `tools/openai_voice.py` 同步两种原生列表并回归 `tests/test_openai_voice.py`。保留各客户端原有策略组、匹配顺序和刷新间隔。
+
 ## AI 专用模式
 
 按 `SELF_HOSTED.md` 第 9 节维护独立分流。启用后，`Proxies` 优先机场。OpenAI、Claude、Gemini、Grok、Perplexity、Coding、Other 可各自选择机器、机场地区或指定协议。机器的自动组只测试本机真实节点，私有节点与国家组分离。独立规则替换原聚合规则，其他 provider 编号保持不变。

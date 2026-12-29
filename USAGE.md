@@ -146,6 +146,10 @@ AI
 
 不要选择跨机器的 `🏠 自建节点-自动` 作为固定身份出口。
 
+### Skydive 实时连接
+
+启用 AI 专用模式后，检查新建的 HTTPS、STUN 和备用 TCP 连接是否都选择 `AI · OpenAI`。旧版 Surge 配置须先把 OpenAI 清单切换到 `surge/AI_OpenAI.list` 并加 `no-resolve`。Mihomo 继续使用原订阅地址。普通 STUN 不应仅因端口号命中该规则。
+
 ## 8. 安全
 
 公开仓库禁止真实密码、PSK、私钥、订阅 token。真实节点只保存在用户本地配置或受控私有环境。

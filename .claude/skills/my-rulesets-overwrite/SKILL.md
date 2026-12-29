@@ -202,6 +202,8 @@ AGENTS.md
 tests/
 ```
 
+Mihomo 的 `ai_OpenAI` 保持原地址和 43200 秒周期。回归 Skydive、官方地址的 UDP 3478 和 TCP 443，同时验证其他地址、协议和端口仍走原策略。
+
 ## 验证
 
 ```bash

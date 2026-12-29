@@ -98,6 +98,12 @@ convert.py 的 live_sources 按[自动同步](../README.md#自动同步)生成�
 
 生成的远程分流清单统一每 12 小时（43200 秒）自动刷新，支持在客户端提前手动更新。
 
+## 更新 OpenAI 实时连接
+
+先在根目录维护域名源 `AI_OpenAI.list`，再按需运行 `python3 tools/openai_voice.py`，从 [OpenAI 官方清单](https://openai.com/chatgpt-voice.json) 生成 Surge 和 Mihomo 两个版本。可用 `--source 文件路径` 读取本地快照，或加 `--check` 只比较内容。核对变更、运行 `python3 -m unittest tests.test_openai_voice` 后一并提交。客户端每 12 小时从 GitHub 获取发布版本。此工具不安装定时任务。
+
+两个版本都匹配 Skydive 进程。无法识别进程时，只有清单内的单个公网 IPv4 地址配合 UDP 3478 或 TCP 443 才触发地址规则。可移植导出继续使用根目录的域名源。
+
 ## 审计上游差异
 
 从仓库根目录运行 `python3 tools/audit_rules.py` 输出当前专用模式的重复条件、早于其他策略的匹配以及待核查的宽范围条件。加 `--online` 可核对 26 份公开上游和 Telegram 官方地址表。工具只读公开列表，不打开设备配置。比较时忽略注释、User-Agent 和行序，保留 no-resolve。上游独有项和本地独有项需要人工判断，网络失败时返回非零状态。
