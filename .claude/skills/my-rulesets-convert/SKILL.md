@@ -168,6 +168,8 @@ tests/
 
 不能只改 Python。
 
+Surge 的 OpenAI 规则需引用 `surge/AI_OpenAI.list` 并加 `no-resolve`。使用 `tools/openai_voice.py` 同步生成两种原生语法，通用导出只读根目录域名源。
+
 ## 验证
 
 ```bash

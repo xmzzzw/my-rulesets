@@ -39,6 +39,8 @@ class AIListTests(unittest.TestCase):
         for service in EXAMPLES:
             path = ROOT / "clash" / f"AI_{service}.list"
             for line in path.read_text(encoding="utf-8").splitlines():
+                if service == "OpenAI" and line.startswith(("PROCESS-NAME,", "AND,")):
+                    continue  # Parsed and checked separately by test_openai_voice.
                 if line and not line.startswith("#"):
                     cls.rules.append((service, *line.split(",")))
 

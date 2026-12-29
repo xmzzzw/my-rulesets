@@ -28,7 +28,8 @@ class ManagedTests(unittest.TestCase):
         ai = next(i for i, r in enumerate(rules) if '/AI_OpenAI.list,' in r)
         self.assertLess(mixed, ai)
         self.assertIn(',no-resolve,', rules[mixed])
-        self.assertEqual(sum(',no-resolve,' in r for r in rules), 2)
+        self.assertIn('/surge/AI_OpenAI.list,AI · OpenAI,no-resolve,', rules[ai])
+        self.assertEqual(sum(',no-resolve,' in r for r in rules), 3)
         self.assertEqual(sum(',no-resolve,' in r for r in sm.convert.build_rules()), 1)
 
     def test_native_download_uses_verified_inline_data(self):

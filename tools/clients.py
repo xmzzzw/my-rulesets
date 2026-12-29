@@ -57,7 +57,9 @@ def rule_blocks(dedicated):
         if parts[0] == 'RULE-SET':
             url, policy = parts[1:3]
             base, filename = url.rsplit('/', 1)
-            yield sources[filename], policy, base + '/clash/' + filename
+            # Portable exporters keep the original domain-only OpenAI source.
+            folder = '/' if filename == 'AI_OpenAI.list' else '/clash/'
+            yield sources[filename], policy, base + folder + filename
         else:
             yield None, parts[-1], ','.join(parts[:-1])
 
@@ -66,7 +68,8 @@ def expanded_rules(dedicated, directory):
     """Turn a repository rule into syntax-independent (kind,value,policy,flags)."""
     for provider, policy, source in rule_blocks(dedicated):
         if provider:
-            path = ROOT / directory / source.rsplit('/', 1)[1]
+            folder = '' if provider == 'ai_OpenAI' else directory
+            path = ROOT / folder / source.rsplit('/', 1)[1]
             lines = path.read_text(encoding='utf-8-sig').splitlines()
         else:
             lines = [source]

@@ -170,7 +170,8 @@ Surge 与 Mihomo 会优先识别本机应用和 Bybit 备用域名。网关只�
 | 微信域名及专用网段 | [微信](clash/blackmatrix7_WeChat.list) | 12 小时 |
 | 优先直连的应用 | [AppDirect](clash/AppDirect.list) | 12 小时 |
 | Crypto 应用及精确 UDP 条件 | [Mihomo](clash/AppCrypto.list) 与 [Surge](surge/AppCrypto.list) 按各自语法维护 | 12 小时 |
-| 抖音直连、AI 和其他业务 | [DouyinDirect](clash/DouyinDirect.list) 及 [其余列表](clash/) | 12 小时 |
+| OpenAI 域名、Skydive 进程和实时连接 | [Mihomo](clash/AI_OpenAI.list) 与 [Surge](surge/AI_OpenAI.list) 由[同一工具](tools/README.md#更新-openai-实时连接)生成 | 12 小时 |
+| 抖音直连、其他 AI 和其他业务 | [DouyinDirect](clash/DouyinDirect.list) 及 [其余列表](clash/) | 12 小时 |
 | Surge 特有 User-Agent 和微信数字地址匹配 | [surge/](surge/) 的 4 份补充清单 | 12 小时 |
 
 所有远程规则的自动刷新周期统一为 12 小时（43200 秒）。需要立即生效时，可在客户端手动刷新对应的规则资源。GitHub 缓存、操作系统调度和网络可能延迟更新。手机 VPN 关闭、休眠或离线时不保证定时执行，恢复服务后检查。测试时查看对应资源的更新时间、条数和新连接的实际命中。若发布错误，在 GitHub 回退对应提交，等待下一次拉取。列表未加载时先查客户端到 raw.githubusercontent.com 的连通性。

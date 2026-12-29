@@ -512,9 +512,10 @@ def build_rules(ai_dedicated=False, *, surge_specific=True):
             continue
         if file in SURGE_UA_LISTS:
             rules.append(f'RULE-SET,{RULE_BASE}surge/{file},{policy},update-interval={interval}')
-        folder = 'surge' if file == 'AppCrypto.list' else 'clash'
+        native_logic = file in ('AppCrypto.list', 'AI_OpenAI.list')
+        folder = 'surge' if native_logic else 'clash'
         # Keep relay IP tests and the mixed pre-AI set from forcing local DNS.
-        skip_dns = file == 'AppCrypto.list' or (ai_dedicated and file == 'nexitallyy_Extra_CN_3.list')
+        skip_dns = native_logic or (ai_dedicated and file == 'nexitallyy_Extra_CN_3.list')
         suffix = ',no-resolve' if skip_dns else ''
         rules.append(f'RULE-SET,{RULE_BASE}{folder}/{file},{policy}{suffix},update-interval={interval}')
     rules += ['GEOIP,CN,🎯Direct', 'FINAL,✈️Final']
