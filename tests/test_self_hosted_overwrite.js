@@ -106,6 +106,34 @@ assert.ok(regGroups.get('🌍 其他地区').proxies.includes('🇮🇩 ID | 印
 assert.strictEqual(regression.rules[0], 'DST-PORT,123,🎯Direct');
 assert.ok(!regression.rules.includes('DOMAIN-SUFFIX,github.com,🎯Direct'));
 assert.ok(!regression.dns['proxy-server-nameserver'].some(s => String(s).includes('127.0.0.1')));
+
+// Private airport DoH preservation when cleaning proxy-server-nameserver loop.
+const privateDohRes = main({
+  hosts: {
+    'entry.example.sbs': 'real-entry.example.sbs',
+    'router.lan': '192.168.1.1'
+  },
+  dns: {
+    'proxy-server-nameserver': ['udp://127.0.0.1:7874'],
+    nameserver: [
+      'https://private-doh.example:44443/dns-query/test-token',
+      'https://dns.alidns.com/dns-query'
+    ]
+  },
+  proxies: [
+    { name: '🇭🇰 HK | 香港 01', type: 'ss', server: 'entry.example.sbs', port: 443 }
+  ]
+});
+assert.deepStrictEqual(
+  Array.from(privateDohRes.dns['proxy-server-nameserver']),
+  ['https://private-doh.example:44443/dns-query/test-token#DIRECT']
+);
+assert.deepStrictEqual(
+  Array.from(privateDohRes.dns['nameserver-policy']['real-entry.example.sbs']),
+  ['https://private-doh.example:44443/dns-query/test-token#DIRECT']
+);
+assert.strictEqual(privateDohRes.dns['nameserver-policy']['router.lan'], undefined);
+assert.strictEqual(privateDohRes.proxies[0].server, 'real-entry.example.sbs');
 const douyinIdx = regression.rules.indexOf('RULE-SET,provider_douyin,🎯Direct');
 const tiktokIdx = regression.rules.indexOf('RULE-SET,provider_24,Tiktok');
 assert.ok(douyinIdx !== -1 && tiktokIdx !== -1 && douyinIdx < tiktokIdx, 'snssdk.com direct rule must precede Tiktok');

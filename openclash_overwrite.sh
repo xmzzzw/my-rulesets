@@ -367,13 +367,67 @@ ruby_edit "$CONFIG_FILE" "['rules']" "$RULES"
 
 # ============ 8. 重构 DNS（去自循环 + 国内外分流）与 Sniffer 覆盖 ============
 # 清除部分订阅自带的 proxy-server-nameserver: udp://127.0.0.1:7874 自循环与海外 DoH 绕路；
+# 若订阅自带机场专属私有加密 DNS（如带路径/自定义端口的 DoH，用于下发隐藏国内入口），优先保留给 proxy-server-nameserver；
 # 国内直连与 apple-cn 优先 DNSPod（119.29.29.29 / doh.pub），避免阿里 DNS 将 Apple CDN 调度至超时金山云节点；
 # OpenClash yml_change.sh 仅追加不清除原项，故在此用单行 ruby_edit 整体覆盖。
+PRIVATE_PROXY_DNS=$(ruby -ryaml -e '
+  cfg = YAML.load_file(ARGV[0]) || {}
+  dns = cfg["dns"] || {}
+  cands = Array(dns["proxy-server-nameserver"]) + Array(dns["nameserver"])
+  pub = /\A(?:https?|tls|quic):\/\/(?:(?:dns|dot|doh)\.(?:alidns\.com|pub|google|quad9\.net|opendns\.com)|cloudflare-dns\.com|223\.[56]\.[56]\.[56]|119\.29\.29\.29|114\.114\.114\.114|1\.1\.1\.1|1\.0\.0\.1|8\.8\.[84]\.[84])(?::\d+)?(?:\/|\z)/i
+  priv = cands.map(&:to_s).select { |s| s =~ /\A(?:https|tls|quic):\/\//i && s !~ /127\.0\.0\.1|localhost/i && s !~ pub }.map { |s| s.include?("#") ? s : "#{s}#DIRECT" }.uniq
+  puts priv.inspect unless priv.empty?
+' "$CONFIG_FILE" 2>/dev/null || true)
+PRIVATE_HOSTS_POLICY=$(ruby -ryaml -e '
+  cfg = YAML.load_file(ARGV[0]) || {}
+  dns = cfg["dns"] || {}
+  cands = Array(dns["proxy-server-nameserver"]) + Array(dns["nameserver"])
+  pub = /\A(?:https?|tls|quic):\/\/(?:(?:dns|dot|doh)\.(?:alidns\.com|pub|google|quad9\.net|opendns\.com)|cloudflare-dns\.com|223\.[56]\.[56]\.[56]|119\.29\.29\.29|114\.114\.114\.114|1\.1\.1\.1|1\.0\.0\.1|8\.8\.[84]\.[84])(?::\d+)?(?:\/|\z)/i
+  priv = cands.map(&:to_s).select { |s| s =~ /\A(?:https|tls|quic):\/\//i && s !~ /127\.0\.0\.1|localhost/i && s !~ pub }.map { |s| s.include?("#") ? s : "#{s}#DIRECT" }.uniq
+  exit 0 if priv.empty?
+  hosts = cfg["hosts"] || {}
+  targets = []
+  hosts.each do |k, v|
+    ks = k.to_s
+    next if ks.end_with?(".lan")
+    targets << ks if ks.include?(".")
+    Array(v).each do |t|
+      ts = t.to_s
+      targets << ts if ts.include?(".") && ts !~ /\A\d+(?:\.\d+){3}\z/ && !ts.include?(":")
+    end
+  end
+  pol = {}
+  targets.uniq.each { |d| pol[d] = priv }
+  puts pol.inspect unless pol.empty?
+' "$CONFIG_FILE" 2>/dev/null || true)
 ruby_edit "$CONFIG_FILE" "['dns']['default-nameserver']" "['119.29.29.29','223.5.5.5']"
-ruby_edit "$CONFIG_FILE" "['dns']['proxy-server-nameserver']" "['119.29.29.29','223.5.5.5','https://doh.pub/dns-query','https://dns.alidns.com/dns-query']"
+if [ -n "$PRIVATE_PROXY_DNS" ]; then
+  ruby_edit "$CONFIG_FILE" "['dns']['proxy-server-nameserver']" "$PRIVATE_PROXY_DNS"
+else
+  ruby_edit "$CONFIG_FILE" "['dns']['proxy-server-nameserver']" "['119.29.29.29','223.5.5.5','https://doh.pub/dns-query','https://dns.alidns.com/dns-query']"
+fi
 ruby_edit "$CONFIG_FILE" "['dns']['direct-nameserver']" "['119.29.29.29','https://doh.pub/dns-query']"
 ruby_edit "$CONFIG_FILE" "['dns']['nameserver']" "['https://dns.google/dns-query','https://cloudflare-dns.com/dns-query']"
-ruby_edit "$CONFIG_FILE" "['dns']['nameserver-policy']" "{'geosite:cn,private,apple-cn,google-cn'=>['119.29.29.29','https://doh.pub/dns-query'],'+.pool.ntp.org'=>['119.29.29.29','223.5.5.5'],'time.apple.com'=>['119.29.29.29','223.5.5.5'],'time-ios.apple.com'=>['119.29.29.29','223.5.5.5'],'+.tailscale.com'=>['119.29.29.29','223.5.5.5'],'+.jsdelivr.net'=>['119.29.29.29','223.5.5.5'],'+.creamdata.xyz'=>['119.29.29.29','223.5.5.5'],'dns.alidns.com'=>['223.5.5.5'],'doh.pub'=>['119.29.29.29'],'+.snssdk.com'=>['119.29.29.29','https://doh.pub/dns-query'],'+.bytedapm.com'=>['119.29.29.29','https://doh.pub/dns-query'],'+.bytevcloudapi.com'=>['119.29.29.29','https://doh.pub/dns-query']}"
+NS_POLICY="{'geosite:cn,private,apple-cn,google-cn'=>['119.29.29.29','https://doh.pub/dns-query'],'+.pool.ntp.org'=>['119.29.29.29','223.5.5.5'],'time.apple.com'=>['119.29.29.29','223.5.5.5'],'time-ios.apple.com'=>['119.29.29.29','223.5.5.5'],'+.tailscale.com'=>['119.29.29.29','223.5.5.5'],'+.jsdelivr.net'=>['119.29.29.29','223.5.5.5'],'+.creamdata.xyz'=>['119.29.29.29','223.5.5.5'],'dns.alidns.com'=>['223.5.5.5'],'doh.pub'=>['119.29.29.29'],'+.snssdk.com'=>['119.29.29.29','https://doh.pub/dns-query'],'+.bytedapm.com'=>['119.29.29.29','https://doh.pub/dns-query'],'+.bytevcloudapi.com'=>['119.29.29.29','https://doh.pub/dns-query']}"
+if [ -n "$PRIVATE_HOSTS_POLICY" ]; then
+  NS_POLICY="(${NS_POLICY}).merge(${PRIVATE_HOSTS_POLICY})"
+fi
+ruby_edit "$CONFIG_FILE" "['dns']['nameserver-policy']" "$NS_POLICY"
+PRIVATE_HOST_ALIASES=$(ruby -ryaml -e '
+  cfg = YAML.load_file(ARGV[0]) || {}
+  hosts = cfg["hosts"] || {}
+  aliases = {}
+  hosts.each do |k, v|
+    ks = k.to_s
+    next if ks.end_with?(".lan") || !ks.include?(".")
+    target = Array(v).first.to_s
+    aliases[ks] = target if target.include?(".") && target !~ /\A\d+(?:\.\d+){3}\z/ && !target.include?(":")
+  end
+  puts aliases.inspect unless aliases.empty?
+' "$CONFIG_FILE" 2>/dev/null || true)
+if [ -n "$PRIVATE_HOST_ALIASES" ]; then
+  ruby_edit "$CONFIG_FILE" "['proxies']" "Value['proxies'].map { |p| a = (${PRIVATE_HOST_ALIASES})[p['server'].to_s]; a ? p.merge('server' => a) : p }"
+fi
 ruby_edit "$CONFIG_FILE" "['sniffer']['override-destination']" "true"
 ruby_edit "$CONFIG_FILE" "['sniffer']['sniff']['HTTP']['override-destination']" "true"
 

@@ -393,12 +393,45 @@ function main(config, profileName) {
   if (config.dns && Array.isArray(config.dns['proxy-server-nameserver'])) {
     const hasLoop = config.dns['proxy-server-nameserver'].some(s => /127\.0\.0\.1|localhost/i.test(String(s)));
     if (hasLoop) {
-      config.dns['proxy-server-nameserver'] = [
+      const publicDnsRe = /^(?:https?|tls|quic):\/\/(?:(?:dns|dot|doh)\.(?:alidns\.com|pub|google|quad9\.net|opendns\.com)|cloudflare-dns\.com|223\.[56]\.[56]\.[56]|119\.29\.29\.29|114\.114\.114\.114|1\.1\.1\.1|1\.0\.0\.1|8\.8\.[84]\.[84])(?::\d+)?(?:\/|$)/i;
+      const cands = [
+        ...config.dns['proxy-server-nameserver'],
+        ...(Array.isArray(config.dns.nameserver) ? config.dns.nameserver : [])
+      ].map(String);
+      const privateDoh = Array.from(new Set(cands.filter(
+        s => /^(?:https|tls|quic):\/\//i.test(s) && !/127\.0\.0\.1|localhost/i.test(s) && !publicDnsRe.test(s)
+      ).map(s => (s.includes('#') ? s : `${s}#DIRECT`))));
+      config.dns['proxy-server-nameserver'] = privateDoh.length > 0 ? privateDoh : [
         '223.5.5.5',
         '119.29.29.29',
         'https://dns.alidns.com/dns-query',
         'https://doh.pub/dns-query'
       ];
+      if (privateDoh.length > 0 && config.hosts && typeof config.hosts === 'object') {
+        config.dns['nameserver-policy'] = config.dns['nameserver-policy'] || {};
+        const hostAliases = {};
+        for (const [k, v] of Object.entries(config.hosts)) {
+          if (k.endsWith('.lan')) continue;
+          const vals = (Array.isArray(v) ? v : [v]).map(String);
+          const firstTarget = vals[0] || '';
+          if (k.includes('.') && firstTarget.includes('.') && !/^\d+(?:\.\d+){3}$/.test(firstTarget) && !firstTarget.includes(':')) {
+            hostAliases[k] = firstTarget;
+          }
+          const targets = [k, ...vals].filter(
+            t => t.includes('.') && !/^\d+(?:\.\d+){3}$/.test(t) && !t.includes(':')
+          );
+          for (const domain of targets) {
+            config.dns['nameserver-policy'][domain] = privateDoh;
+          }
+        }
+        if (Object.keys(hostAliases).length > 0) {
+          nodes.forEach(node => {
+            if (node && typeof node.server === 'string' && hostAliases[node.server]) {
+              node.server = hostAliases[node.server];
+            }
+          });
+        }
+      }
     }
   }
 
